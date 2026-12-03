@@ -162,6 +162,8 @@ void MKInitialize() {
   Mask::MergeOptions options;
   options.set_replace_repeated_fields(true);
   Mask::MergeMessageTo(patch, mask, options, &next);
+  if (next.zenz_deferred_presentation_timeout_msec() < 50)
+    return @"Zenz 補正開始後の最大待機時間は50 ms以上にしてください。";
   if (changes[@"candidate_window_color_theme"]) {
     next.set_use_dark_mode_candidate_window(next.candidate_window_color_theme() == Config::RENDERER_WINDOW_COLOR_DARK);
   }

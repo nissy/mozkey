@@ -1,4 +1,5 @@
 load("@rules_swift//swift:swift_library.bzl", "swift_library")
+load("@rules_swift//swift:swift_test.bzl", "swift_test")
 load("//:build_defs.bzl", "mozc_cc_test", "mozc_objc_library", "mozc_py_binary")
 
 mozc_objc_library(
@@ -61,11 +62,13 @@ mozc_objc_library(
     module_name = "SettingsTestSession",
     enable_modules = True,
     hdrs = ["testing/SettingsSession.h"],
-    srcs = ["testing/SettingsSession.mm"],
+    srcs = ["testing/SettingsSession.mm", "testing/SettingsFile.mm"],
     sdk_frameworks = ["Foundation"],
     deps = [
         "//base:system_util", "//client", "//composer:key_parser", "//config:config_handler",
         "//ipc:ipc_test_util", "//session:session_server",
+        "//base:hash", "//protocol:config_cc_proto",
+        "@com_google_protobuf//:differencer", "@com_google_protobuf//:json",
     ],
 )
 
@@ -74,11 +77,26 @@ mozc_objc_library(
     testonly = True,
     srcs = ["testing/settings_bridge_test.mm"],
     alwayslink = True,
-    deps = [":bridge", ":test_session", "//protocol:user_dictionary_storage_cc_proto", "//testing:gunit"],
+    deps = [
+        ":bridge",
+        ":test_session",
+        "//protocol:config_cc_proto",
+        "//protocol:user_dictionary_storage_cc_proto",
+        "//testing:gunit",
+        "@com_google_protobuf//:differencer",
+    ],
 )
 
 mozc_cc_test(
     name = "settings_bridge_test",
     target_compatible_with = ["@platforms//os:macos"],
     deps = [":settings_bridge_test_cases", "//testing:gunit_main"],
+)
+
+swift_test(
+    name = "settings_file_test",
+    defines = select({":optimized": [], "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"]}),
+    srcs = ["SettingsStore.swift", "testing/SettingsFileTest.swift"],
+    deps = [":bridge", ":test_session"],
+    target_compatible_with = ["@platforms//os:macos"],
 )

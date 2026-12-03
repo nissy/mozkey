@@ -58,7 +58,7 @@ struct InputPage: View {
             ForEach([("プロファイル","profile"),("トピック","topic"),("スタイル","style"),("設定","settings")], id: \.1) { label, field in
                 let key = "zenz_live_correction_" + field
                 SettingRow("Zenz " + label) {
-                    TextField(label, text: Binding(get: { store.string(key) }, set: { store.set(key, String($0.prefix(128))) })).frame(maxWidth: 240)
+                    TextField(label, text: store.zenzCondition(key)).frame(maxWidth: 240)
                 }
             }
             toggle("Zenz 右文脈を使用する","use_zenz_live_correction_right_context")

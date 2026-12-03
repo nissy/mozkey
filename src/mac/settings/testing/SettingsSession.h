@@ -12,3 +12,8 @@
 - (BOOL)verifyHiraganaCommit;
 - (void)shutdown;
 @end
+
+FOUNDATION_EXPORT NSString * _Nonnull MKTableFingerprint(NSData * _Nonnull data);
+FOUNDATION_EXPORT NSString * _Nullable MKSettingsFileDifference(
+    NSData * _Nonnull before, NSData * _Nonnull after,
+    NSDictionary<NSString *, id> * _Nonnull changes);

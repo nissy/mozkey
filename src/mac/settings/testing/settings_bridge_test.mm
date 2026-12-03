@@ -2,8 +2,32 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #import "mac/settings/SettingsBridge.h"
 #import "mac/settings/testing/SettingsSession.h"
+#include <fstream>
+#include <string>
+#include "google/protobuf/util/message_differencer.h"
+#include "protocol/config.pb.h"
 #include "protocol/user_dictionary_storage.pb.h"
 #include "testing/gunit.h"
+
+namespace {
+using mozc::config::Config;
+
+bool ReadSettings(NSString* path, Config* config) {
+  std::ifstream file(path.fileSystemRepresentation, std::ios::binary);
+  return file.is_open() && file.peek() != std::ifstream::traits_type::eof() &&
+         config->ParseFromIstream(&file);
+}
+
+void ExpectSavedSettings(NSString* path, const Config& expected) {
+  Config actual;
+  ASSERT_TRUE(ReadSettings(path, &actual));
+  google::protobuf::util::MessageDifferencer comparison;
+  comparison.IgnoreField(mozc::config::GeneralConfig::descriptor()->FindFieldByName("last_modified_time"));
+  std::string differences;
+  comparison.ReportDifferencesToString(&differences);
+  EXPECT_TRUE(comparison.Compare(expected, actual)) << differences;
+}
+}  // namespace
 
 TEST(NativeSettings, PreservesProfileAndUpdatesRunningIme) {
   NSString* path = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
@@ -29,11 +53,21 @@ TEST(NativeSettings, PreservesProfileAndUpdatesRunningIme) {
   EXPECT_TRUE([[editor keymap:3] containsString:@"Composition\tF6\tDisplayAsHiragana"]);
   EXPECT_GT([editor romanTable:@""].length, 0u);
   EXPECT_GT([editor recommendedEnglish].count, 0u);
+  NSString* configPath = [path stringByAppendingPathComponent:@"config1.db"];
+  Config expected;
+  ASSERT_TRUE(ReadSettings(configPath, &expected));
+  EXPECT_FALSE(expected.learn_typing_corrections());
+  EXPECT_FALSE(expected.use_live_conversion());
   EXPECT_EQ([editor save:@{@"learn_typing_corrections": @YES} reset:NO], nil);
+  expected.set_learn_typing_corrections(true);
+  ExpectSavedSettings(configPath, expected);
   EXPECT_TRUE([session verifyTypingCorrection]);
   EXPECT_EQ([editor save:@{@"use_live_conversion": @YES} reset:NO], nil);
+  expected.set_use_live_conversion(true);
+  ExpectSavedSettings(configPath, expected);
   EXPECT_TRUE([session verifyLiveConversion]);
   EXPECT_TRUE([[stale save:@{@"learn_typing_corrections": @NO} reset:NO] containsString:@"ほかで設定が変更"]);
+  ExpectSavedSettings(configPath, expected);
   EXPECT_TRUE([session verifyPersistedSettings]);
   NSDictionary* reopened = [stale load];
   EXPECT_TRUE([reopened[@"learn_typing_corrections"] boolValue]);

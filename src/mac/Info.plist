@@ -34,6 +34,8 @@
 		<dict>
 			<key>com.apple.inputmethod.Japanese</key>
 			<dict>
+				<key>TISIconIsTemplate</key>
+				<true/>
 				<key>TISInputSourceID</key>
 				<string>${PRODUCT_BUNDLE_IDENTIFIER}.base</string>
 				<key>TISIntendedLanguage</key>
@@ -61,6 +63,8 @@
 			</dict>
 			<key>com.apple.inputmethod.Japanese.Katakana</key>
 			<dict>
+				<key>TISIconIsTemplate</key>
+				<true/>
 				<key>TISInputSourceID</key>
 				<string>${PRODUCT_BUNDLE_IDENTIFIER}.Katakana</string>
 				<key>TISIntendedLanguage</key>
@@ -88,6 +92,8 @@
 			</dict>
 			<key>com.apple.inputmethod.Japanese.HalfWidthKana</key>
 			<dict>
+				<key>TISIconIsTemplate</key>
+				<true/>
 				<key>TISInputSourceID</key>
 				<string>${PRODUCT_BUNDLE_IDENTIFIER}.HalfWidthKana</string>
 				<key>TISIntendedLanguage</key>
@@ -115,6 +121,8 @@
 			</dict>
 			<key>com.apple.inputmethod.Japanese.FullWidthRoman</key>
 			<dict>
+				<key>TISIconIsTemplate</key>
+				<true/>
 				<key>TISInputSourceID</key>
 				<string>${PRODUCT_BUNDLE_IDENTIFIER}.FullWidthRoman</string>
 				<key>TISIntendedLanguage</key>
@@ -142,6 +150,8 @@
 			</dict>
 			<key>com.apple.inputmethod.Roman</key>
 			<dict>
+				<key>TISIconIsTemplate</key>
+				<true/>
 				<key>TISInputSourceID</key>
 				<string>${PRODUCT_BUNDLE_IDENTIFIER}.Roman</string>
 				<key>TISIntendedLanguage</key>
@@ -193,6 +203,8 @@
 	<string>NSApplication</string>
 	<key>TISIntendedLanguage</key>
 	<string>ja</string>
+	<key>TISIconIsTemplate</key>
+	<true/>
 	<key>tsInputMethodCharacterRepertoireKey</key>
 	<array>
 		<string>Hira</string>
@@ -201,6 +213,6 @@
 		<string>Latn</string>
 	</array>
 	<key>tsInputMethodIconFileKey</key>
-	<string>product_icon.icns</string>
+	<string>hiragana.tiff</string>
 </dict>
 </plist>
