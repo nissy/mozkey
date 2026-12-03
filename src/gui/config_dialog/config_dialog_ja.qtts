@@ -204,14 +204,19 @@
         <translation>計算機機能</translation>
     </message>
     <message>
-        <location filename="config_dialog.ui" line="447"/>
-        <source>Learn typing corrections</source>
-        <translation>打ち間違いの訂正を学習する</translation>
-    </message>
-    <message>
-        <location filename="config_dialog.ui" line="418"/>
+        <location filename="config_dialog.ui" line="879"/>
         <source>Spelling correction</source>
         <translation>「もしかして」変換</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui" line="886"/>
+        <source>Learned typo correction</source>
+        <translation>「打ち間違え」変換</translation>
+    </message>
+    <message>
+        <location filename="config_dialog.ui" line="889"/>
+        <source>Learn from typos you correct while typing and offer the corrected word as a conversion candidate next time.</source>
+        <translation>入力中に手で直して確定した表記を覚え、次に同じ打ち間違いをしたときに変換候補に表示します。</translation>
     </message>
     <message>
         <location filename="config_dialog.ui" line="529"/>

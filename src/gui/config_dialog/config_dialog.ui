@@ -441,13 +441,6 @@
             <property name="bottomMargin">
              <number>9</number>
             </property>
-            <item row="1" column="0" colspan="2">
-             <widget class="QCheckBox" name="learnTypingCorrectionsCheckBox">
-              <property name="text">
-               <string>Learn typing corrections</string>
-              </property>
-             </widget>
-            </item>
             <item row="2" column="1">
              <widget class="QPushButton" name="clearUserHistoryButton">
               <property name="text">
@@ -884,6 +877,16 @@
              <widget class="QCheckBox" name="spellingCorrectionCheckBox">
               <property name="text">
                <string>Spelling correction</string>
+              </property>
+             </widget>
+            </item>
+            <item row="5" column="1">
+             <widget class="QCheckBox" name="learnTypingCorrectionsCheckBox">
+              <property name="text">
+               <string>Learned typo correction</string>
+              </property>
+              <property name="toolTip">
+               <string>Learn from typos you correct while typing and offer the corrected word as a conversion candidate next time.</string>
               </property>
              </widget>
             </item>
@@ -3954,7 +3957,6 @@
   <tabstop>editKeymapButton</tabstop>
   <tabstop>editRomanTableButton</tabstop>
   <tabstop>historyLearningLevelComboBox</tabstop>
-  <tabstop>learnTypingCorrectionsCheckBox</tabstop>
   <tabstop>clearUserHistoryButton</tabstop>
   <tabstop>editUserDictionaryButton</tabstop>
   <tabstop>inspectDictionaryCostButton</tabstop>
@@ -3969,6 +3971,7 @@
   <tabstop>numberConversionCheckBox</tabstop>
   <tabstop>calculatorCheckBox</tabstop>
   <tabstop>spellingCorrectionCheckBox</tabstop>
+  <tabstop>learnTypingCorrectionsCheckBox</tabstop>
   <tabstop>useAutoConversion</tabstop>
   <tabstop>kutenCheckBox</tabstop>
   <tabstop>toutenCheckBox</tabstop>
