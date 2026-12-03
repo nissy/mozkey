@@ -95,6 +95,13 @@ def main():
     )
     with open(component_plist, 'rb') as f:
       components = plistlib.load(f)
+    product = 'Mozc' if args.oss else 'GoogleJapaneseInput'
+    resources = f'Library/Input Methods/{product}.app/Contents/Resources'
+    native_tools = {
+        'AboutDialog.app', 'ConfigDialog.app', 'DictionaryCostInspector.app',
+        'DictionaryTool.app', 'ErrorMessageDialog.app', 'WordRegisterDialog.app',
+        f'{product}Prelauncher.app',
+    }
     for component in components:
       component['BundleOverwriteAction'] = ''
       if args.oss:
@@ -104,6 +111,13 @@ def main():
         # Mozc 3.x -> Mozkey 0.x is a version-number transition.
         # Otherwise PackageKit skips both app bundles even on a successful pkg.
         component['BundleIsVersionChecked'] = False
+      # Replace the tool bundles as units so old Qt frameworks and plugins
+      # disappear on upgrade. The outer IME still updates in place.
+      for child in component.get('ChildBundles', []):
+        path = child['RootRelativeBundlePath']
+        if (os.path.dirname(path) == resources and
+            os.path.basename(path) in native_tools):
+          child['BundleOverwriteAction'] = 'upgrade'
     with open(component_plist, 'wb') as f:
       plistlib.dump(components, f)
 

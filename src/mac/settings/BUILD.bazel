@@ -1,0 +1,160 @@
+load("@rules_swift//swift:swift_library.bzl", "swift_library")
+load("@rules_swift//swift:swift_test.bzl", "swift_test")
+load("//:build_defs.bzl", "mozc_cc_test", "mozc_objc_library", "mozc_py_binary")
+
+mozc_objc_library(
+    name = "bridge",
+    srcs = ["SettingsBridge.mm"],
+    hdrs = ["SettingsBridge.h"],
+    enable_modules = True,
+    module_name = "SettingsBridge",
+    sdk_frameworks = ["Foundation"],
+    deps = [
+        "//base:config_file_stream",
+        "//base:hash",
+        "//base:init_mozc",
+        "//base/mac:mac_util",
+        "//client",
+        "//composer:english_input_exceptions",
+        "//composer:key_event_util",
+        "//composer:key_parser",
+        "//config:config_handler",
+        "//config:external_dictionary_config",
+        "//config:roman_table_presets",
+        "//gui/config_dialog:roman_table_rules",
+        "//protocol:commands_cc_proto",
+        "//session:keymap",
+        "//session:zenz_feedback_store",
+        "@com_google_protobuf//:field_mask_util",
+        "@com_google_protobuf//:json",
+    ],
+)
+
+config_setting(
+    name = "optimized",
+    values = {"compilation_mode": "opt"},
+)
+
+mozc_objc_library(
+    name = "appearance_preview",
+    srcs = ["AppearancePreview.mm"],
+    hdrs = ["AppearancePreview.h"],
+    enable_modules = True,
+    module_name = "SettingsAppearancePreview",
+    sdk_frameworks = ["AppKit"],
+    deps = [
+        "//renderer:mozc_renderer_lib_macos",
+        "//renderer:renderer_style_config",
+        "//renderer:window_util",
+        "@com_google_protobuf//:json",
+    ],
+)
+
+swift_library(
+    name = "app",
+    srcs = glob(["*.swift"]),
+    defines = select({
+        ":optimized": [],
+        "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"],
+    }),
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = ["//gui/config_dialog:__pkg__"],
+    deps = [
+        ":appearance_preview",
+        ":bridge",
+    ],
+)
+
+mozc_py_binary(
+    name = "keymap_labels",
+    srcs = ["keymap_labels.py"],
+    visibility = ["//gui/config_dialog:__pkg__"],
+)
+
+filegroup(
+    name = "editor_help",
+    srcs = ["EditorHelp.plist"],
+    visibility = ["//gui/config_dialog:__pkg__"],
+)
+
+mozc_objc_library(
+    name = "test_session",
+    testonly = True,
+    srcs = [
+        "testing/SettingsFile.mm",
+        "testing/SettingsSession.mm",
+    ],
+    hdrs = ["testing/SettingsSession.h"],
+    enable_modules = True,
+    module_name = "SettingsTestSession",
+    sdk_frameworks = ["Foundation"],
+    deps = [
+        "//base:hash",
+        "//base:system_util",
+        "//client",
+        "//composer:key_parser",
+        "//config:config_handler",
+        "//ipc:ipc_test_util",
+        "//protocol:config_cc_proto",
+        "//session:session_server",
+        "@com_google_protobuf//:differencer",
+        "@com_google_protobuf//:json",
+    ],
+)
+
+mozc_objc_library(
+    name = "settings_bridge_test_cases",
+    testonly = True,
+    srcs = ["testing/settings_bridge_test.mm"],
+    deps = [
+        ":bridge",
+        ":test_session",
+        "//protocol:config_cc_proto",
+        "//protocol:user_dictionary_storage_cc_proto",
+        "//testing:gunit",
+        "@com_google_protobuf//:differencer",
+    ],
+    alwayslink = True,
+)
+
+mozc_cc_test(
+    name = "settings_bridge_test",
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":settings_bridge_test_cases",
+        "//testing:gunit_main",
+    ],
+)
+
+swift_test(
+    name = "settings_file_test",
+    srcs = [
+        "SettingsStore.swift",
+        "testing/SettingsFileTest.swift",
+    ],
+    defines = select({
+        ":optimized": [],
+        "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"],
+    }),
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":bridge",
+        ":test_session",
+    ],
+)
+
+swift_test(
+    name = "appearance_preview_test",
+    srcs = [
+        "AppearancePage.swift",
+        "SettingsControls.swift",
+        "SettingsStore.swift",
+        "testing/AppearancePreviewTest.swift",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":appearance_preview",
+        ":bridge",
+        ":test_session",
+    ],
+)

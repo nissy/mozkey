@@ -74,11 +74,6 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
-      - name: Build Qt
-        working-directory: ./src
-        run: |
-          python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=arm64
-
       - name: bazel build
         working-directory: ./src
         run: |
@@ -122,11 +117,6 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
-      - name: Build Qt
-        working-directory: ./src
-        run: |
-          python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=x86_64
-
       - name: bazel build
         working-directory: ./src
         run: |
@@ -169,11 +159,6 @@ jobs:
         # This command uses src/third_party_cache as the download cache.
         run: |
           python3 build_tools/update_deps.py
-
-      - name: Build Qt
-        working-directory: ./src
-        run: |
-          python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=x86_64,arm64
 
       - name: bazel build
         working-directory: ./src

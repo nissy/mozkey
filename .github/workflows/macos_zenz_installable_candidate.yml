@@ -107,13 +107,6 @@ jobs:
           set -euo pipefail
           python3 build_tools/update_deps.py
 
-      - name: Build Universal Qt
-        working-directory: ./src
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=x86_64,arm64
-
       - name: Build and stage source-pinned Universal Zenz runtime
         shell: /bin/zsh {0}
         run: |

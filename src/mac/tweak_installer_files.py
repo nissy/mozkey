@@ -47,7 +47,6 @@ def ParseArguments() -> argparse.Namespace:
   parser.add_argument('--input')
   parser.add_argument('--output')
   parser.add_argument('--productbuild', action='store_true')
-  parser.add_argument('--noqt', action='store_true')
   parser.add_argument('--oss', action='store_true')
   parser.add_argument('--channel', default='dev')
   parser.add_argument('--work_dir')
@@ -58,84 +57,8 @@ def ParseArguments() -> argparse.Namespace:
   return parser.parse_args()
 
 
-def RemoveQtFrameworks(app_dir: str, app_name: str) -> None:
-  """Change the references to the Qt frameworks."""
-  frameworks = ['QtCore', 'QtGui', 'QtPrintSupport', 'QtWidgets']
-  host_dir = '@executable_path/../../../ConfigDialog.app/Contents/Frameworks'
-  app_file = os.path.join(app_dir, f'Contents/MacOS/{app_name}')
-
-  for framework in frameworks:
-    shutil.rmtree(
-        os.path.join(app_dir, f'Contents/Frameworks/{framework}.framework/')
-    )
-    cmd = [
-        'install_name_tool',
-        '-change',
-        f'@rpath/{framework}.framework/Versions/A/{framework}',
-        f'{host_dir}/{framework}.framework/{framework}',
-        app_file,
-    ]
-    util.RunOrDie(cmd)
-
-
-def SymlinkQtFrameworks(app_dir: str) -> None:
-  """Create symbolic links of Qt frameworks."""
-  frameworks = ['QtCore', 'QtGui', 'QtPrintSupport', 'QtWidgets']
-  for framework in frameworks:
-    # Creates the following symbolic links.
-    #   QtCore.framwwork/QtCore@ -> Versions/A/QtCore
-    #   QtCore.framwwork/Resources@ -> Versions/A/Resources
-    #   QtCore.framework/Versions/Current@ -> A
-    framework_dir = os.path.join(
-        app_dir, f'Contents/Frameworks/{framework}.framework/'
-    )
-
-    # Restore symlinks. Bazel uses zip without consideration of symlinks.
-    # It changes symlink files to normal files. The following logics remove
-    # those normal files and make symlinks again.
-
-    # rm {app_dir}/QtCore.framework/Versions/Current
-    # ln -s A {app_dir}/QtCore.framework/Versions/Current
-    os.remove(framework_dir + 'Versions/Current')
-    os.symlink('A', framework_dir + 'Versions/Current')
-
-    # rm {app_dir}/QtCore.framework/QtCore
-    # ln -s Versions/Current/QtCore {app_dir}/QtCore.framework/QtCore
-    os.remove(framework_dir + framework)
-    os.symlink('Versions/Current/' + framework, framework_dir + framework)
-
-    # rm {app_dir}/QtCore.framework/Resources
-    # ln -s Versions/Current/Resources {app_dir}/QtCore.framework/Resources
-    os.remove(framework_dir + 'Resources')
-    os.symlink('Versions/Current/Resources', framework_dir + 'Resources')
-
-
-def TweakQtApps(top_dir: str, oss: bool) -> None:
-  """Tweak the resource files for the Qt applications."""
-  name = 'Mozc' if oss else 'GoogleJapaneseInput'
-  sub_qt_apps = [
-      'AboutDialog',
-      'DictionaryCostInspector',
-      'DictionaryTool',
-      'ErrorMessageDialog',
-      f'{name}Prelauncher',
-      'WordRegisterDialog',
-  ]
-  for app in sub_qt_apps:
-    app_dir = os.path.join(top_dir, f'{name}.app/Contents/Resources/{app}.app')
-    RemoveQtFrameworks(app_dir, app)
-
-    # Remove the Frameworks directory, if it's empty.
-    framework_dir = os.path.join(app_dir, 'Contents/Frameworks')
-    if not any(os.scandir(framework_dir)):
-      os.rmdir(framework_dir)
-
-  qt_app = f'{top_dir}/{name}.app/Contents/Resources/ConfigDialog.app'
-  SymlinkQtFrameworks(qt_app)
-
-
 def TweakForProductbuild(
-    top_dir: str, tweak_qt: bool, oss: bool, channel: str
+    top_dir: str, oss: bool, channel: str
 ) -> None:
   """Tweak file paths for the productbuild command."""
   orig_dir = os.getcwd()
@@ -190,7 +113,7 @@ def TweakForProductbuild(
   os.chmod('scripts/postinstall', 0o755)
   os.chmod('scripts/preinstall', 0o755)
 
-  if tweak_qt:
+  if os.path.isdir(f'root/Library/Input Methods/{name}.app/Contents/Resources/ConfigDialog.app'):
     resources_dir = f'/Library/Input Methods/{name}.app/Contents/Resources/'
     # /Applications/Mozc/ConfigDialog.app is a symlink to
     # /Library/Input Method/Mozc.app/Contents/Resources/ConfigDialog.app
@@ -222,14 +145,6 @@ def Codesign(top_dir: str, identity: str) -> None:
   # https://github.com/google/mozc/issues/1412
   if identity != '-':
     args.append('--option=runtime')
-
-  # codesign libqcocoa.dylib
-  file_name = 'libqcocoa.dylib'
-  for cur_dir, _, files in os.walk(top_dir):  # symbolic links are not followed.
-    if file_name in files:
-      path = os.path.join(cur_dir, file_name)
-      codesign = ['/usr/bin/codesign', *args, path]
-      util.RunOrDie(codesign)
 
   # Codesign the raw Zenz Mach-O helpers before signing their parent app.
   zenz_helper_names = frozenset(['llama-server', 'mozc_zenz_scorer', 'mozc_zenz_guard'])
@@ -266,13 +181,8 @@ def TweakInstallerFiles(args: argparse.Namespace, work_dir: str) -> None:
   # The zip file should contain the 'installer' directory.
   util.RunOrDie(['/usr/bin/ditto', '-x', '-k', args.input, work_dir])
 
-  tweak_qt = not args.noqt
-
-  if tweak_qt:
-    TweakQtApps(top_dir, args.oss)
-
   if args.productbuild:
-    TweakForProductbuild(top_dir, tweak_qt, args.oss, args.channel)
+    TweakForProductbuild(top_dir, args.oss, args.channel)
     Codesign(top_dir, args.codesign_identity)
 
   # Create a zip file with the zip command.

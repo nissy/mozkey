@@ -200,6 +200,7 @@ mozc_cc_library(
     visibility = [
         "//client:__pkg__",
         "//gui/config_dialog:__pkg__",
+        "//mac/settings:__pkg__",
         "//session:__pkg__",
         "//win32/base:__pkg__",
     ],
@@ -232,6 +233,7 @@ mozc_cc_library(
     visibility = [
         "//client:__pkg__",
         "//gui/config_dialog:__pkg__",
+        "//mac/settings:__pkg__",
         "//session:__pkg__",
         "//unix/emacs:__pkg__",
     ],
@@ -426,6 +428,7 @@ mozc_cc_library(
     visibility = [
         "//engine:__pkg__",
         "//gui/config_dialog:__pkg__",
+        "//mac/settings:__pkg__",
         "//rewriter:__pkg__",
         "//session:__pkg__",
     ],

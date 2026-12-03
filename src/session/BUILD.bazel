@@ -50,6 +50,7 @@ mozc_cc_library(
     hdrs = ["zenz_feedback_store.h"],
     visibility = [
         "//gui/config_dialog:__pkg__",
+        "//mac/settings:__pkg__",
         "//rewriter:__pkg__",
         "//session:__pkg__",
     ],
@@ -698,7 +699,10 @@ mozc_cc_library(
     ],
     hdrs = ["session_server.h"],
     tags = ["noandroid"],
-    visibility = ["//server:__pkg__"],
+    visibility = [
+        "//mac/settings:__pkg__",
+        "//server:__pkg__",
+    ],
     deps = [
         ":session_handler",
         "//base:vlog",
@@ -1027,7 +1031,10 @@ mozc_cc_library(
     name = "keymap",
     srcs = ["keymap.cc"],
     hdrs = ["keymap.h"],
-    visibility = ["//gui/config_dialog:__pkg__"],
+    visibility = [
+        "//gui/config_dialog:__pkg__",
+        "//mac/settings:__pkg__",
+    ],
     deps = [
         "//base:config_file_stream",
         "//base:file_stream",

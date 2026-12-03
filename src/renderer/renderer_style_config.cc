@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <string>
 
 #include "config/config_handler.h"
@@ -217,18 +218,14 @@ RendererStyleHandler::RubyWindowStyle BuildRubyStyle(
 
 }  // namespace
 
-static void UpdateRendererStyleFromConfigImpl(
-    std::optional<SystemColorTheme> platform_theme) {
-  config::ConfigHandler::Reload();
-
-  const auto shared_config = config::ConfigHandler::GetSharedConfig();
-
+RendererWindowStyles ResolveRendererWindowStyles(
+    const config::Config& settings, std::optional<SystemColorTheme> platform_theme) {
   const ColorTheme candidate_configured_theme =
-      GetConfiguredCandidateWindowColorTheme(*shared_config);
+      GetConfiguredCandidateWindowColorTheme(settings);
   const ColorTheme suggest_configured_theme =
-      shared_config->suggest_window_color_theme();
+      settings.suggest_window_color_theme();
   const ColorTheme ruby_configured_theme =
-      shared_config->ruby_window_color_theme();
+      settings.ruby_window_color_theme();
 
   // Read the platform appearance at most once per renderer update, and only
   // when AUTO is selected. This gives candidate/suggestion/ruby one coherent
@@ -260,92 +257,100 @@ static void UpdateRendererStyleFromConfigImpl(
 
   // Keep existing users' common font until they save independent choices.
   // A present but empty per-window font deliberately selects the system font.
-  const std::string& legacy_font = shared_config->candidate_ruby_font_name();
+  const std::string& legacy_font = settings.candidate_ruby_font_name();
   const std::string candidate_font =
-      shared_config->has_candidate_window_font_name()
-          ? shared_config->candidate_window_font_name()
+      settings.has_candidate_window_font_name()
+          ? settings.candidate_window_font_name()
           : legacy_font;
   const std::string suggest_font =
-      shared_config->has_suggest_window_font_name()
-          ? shared_config->suggest_window_font_name()
+      settings.has_suggest_window_font_name()
+          ? settings.suggest_window_font_name()
           : legacy_font;
   const std::string ruby_font =
-      shared_config->has_ruby_window_font_name()
-          ? shared_config->ruby_window_font_name()
+      settings.has_ruby_window_font_name()
+          ? settings.ruby_window_font_name()
           : legacy_font;
 
   RendererStyle candidate_style;
   BuildCandidateLikeStyle(candidate_color_theme,
-                          shared_config->candidate_window_custom_color_palette(),
+                          settings.candidate_window_custom_color_palette(),
                           candidate_font,
-                          shared_config->candidate_window_font_weight(),
-                          shared_config->candidate_window_size_percent(),
+                          settings.candidate_window_font_weight(),
+                          settings.candidate_window_size_percent(),
                           &candidate_style);
 
   const bool suggest_follows_candidate =
-      shared_config->suggest_window_color_theme() ==
+      settings.suggest_window_color_theme() ==
       config::Config::RENDERER_WINDOW_COLOR_FOLLOW_CANDIDATE;
   RendererStyle suggestion_style;
   BuildCandidateLikeStyle(
       suggest_color_theme,
       suggest_follows_candidate
-          ? shared_config->candidate_window_custom_color_palette()
-          : shared_config->suggest_window_custom_color_palette(),
+          ? settings.candidate_window_custom_color_palette()
+          : settings.suggest_window_custom_color_palette(),
       suggest_font,
-      shared_config->suggest_window_font_weight(),
-      shared_config->suggest_window_size_percent(), &suggestion_style);
+      settings.suggest_window_font_weight(),
+      settings.suggest_window_size_percent(), &suggestion_style);
 
   const uint32_t candidate_corner_radius =
-      ClampCornerRadius(shared_config->candidate_window_custom_corner_radius());
+      ClampCornerRadius(settings.candidate_window_custom_corner_radius());
   const uint32_t suggestion_corner_radius =
-      ClampCornerRadius(shared_config->suggest_window_custom_corner_radius());
+      ClampCornerRadius(settings.suggest_window_custom_corner_radius());
   const uint32_t ruby_corner_radius =
-      ClampCornerRadius(shared_config->ruby_window_custom_corner_radius());
+      ClampCornerRadius(settings.ruby_window_custom_corner_radius());
 
   RendererStyleHandler::RubyWindowStyle ruby_style = BuildRubyStyle(
-      ruby_color_theme, shared_config->ruby_window_custom_color_palette(),
+      ruby_color_theme, settings.ruby_window_custom_color_palette(),
       candidate_style, ruby_corner_radius,
-      shared_config->ruby_window_size_percent());
+      settings.ruby_window_size_percent());
   ruby_style.enabled =
-      shared_config->show_live_conversion_ruby_window();
+      settings.show_live_conversion_ruby_window();
   ruby_style.corner_radius = ruby_corner_radius;
   ruby_style.size_percent =
-      ClampWindowSizePercent(shared_config->ruby_window_size_percent());
+      ClampWindowSizePercent(settings.ruby_window_size_percent());
   ruby_style.font_weight =
-      NormalizeFontWeight(shared_config->ruby_window_font_weight());
+      NormalizeFontWeight(settings.ruby_window_font_weight());
   ruby_style.font_name = ruby_font;
   ruby_style.opacity_percent =
-      ClampWindowOpacityPercent(shared_config->ruby_window_opacity_percent());
+      ClampWindowOpacityPercent(settings.ruby_window_opacity_percent());
   ruby_style.horizontal_padding = ClampRubyHorizontalPadding(
-      shared_config->ruby_window_horizontal_padding());
+      settings.ruby_window_horizontal_padding());
   ruby_style.vertical_padding = ClampRubyVerticalPadding(
-      shared_config->ruby_window_vertical_padding());
+      settings.ruby_window_vertical_padding());
   ruby_style.composition_gap = ClampRubyCompositionGap(
-      shared_config->ruby_window_composition_gap());
+      settings.ruby_window_composition_gap());
   ruby_style.shadow = BuildShadowStyle(
-      shared_config->ruby_window_shadow_size(),
-      shared_config->ruby_window_shadow_opacity_percent(),
-      shared_config->ruby_window_shadow_angle_degrees(),
-      shared_config->ruby_window_shadow_distance());
+      settings.ruby_window_shadow_size(),
+      settings.ruby_window_shadow_opacity_percent(),
+      settings.ruby_window_shadow_angle_degrees(),
+      settings.ruby_window_shadow_distance());
 
   const RendererStyleHandler::CandidateWindowEffectStyle
       candidate_effect_style = BuildCandidateEffectStyle(
-          shared_config->candidate_window_opacity_percent(),
-          shared_config->candidate_window_shadow_size(),
-          shared_config->candidate_window_shadow_opacity_percent(),
-          shared_config->candidate_window_shadow_angle_degrees(),
-          shared_config->candidate_window_shadow_distance());
+          settings.candidate_window_opacity_percent(),
+          settings.candidate_window_shadow_size(),
+          settings.candidate_window_shadow_opacity_percent(),
+          settings.candidate_window_shadow_angle_degrees(),
+          settings.candidate_window_shadow_distance());
   const RendererStyleHandler::CandidateWindowEffectStyle
       suggestion_effect_style = BuildCandidateEffectStyle(
-          shared_config->suggest_window_opacity_percent(),
-          shared_config->suggest_window_shadow_size(),
-          shared_config->suggest_window_shadow_opacity_percent(),
-          shared_config->suggest_window_shadow_angle_degrees(),
-          shared_config->suggest_window_shadow_distance());
+          settings.suggest_window_opacity_percent(),
+          settings.suggest_window_shadow_size(),
+          settings.suggest_window_shadow_opacity_percent(),
+          settings.suggest_window_shadow_angle_degrees(),
+          settings.suggest_window_shadow_distance());
 
+  return {std::move(candidate_style), std::move(suggestion_style), std::move(ruby_style),
+          candidate_corner_radius, suggestion_corner_radius, candidate_effect_style,
+          suggestion_effect_style};
+}
+
+static void UpdateRendererStyleFromConfigImpl(std::optional<SystemColorTheme> theme) {
+  config::ConfigHandler::Reload();
+  const auto styles = ResolveRendererWindowStyles(*config::ConfigHandler::GetSharedConfig(), theme);
   RendererStyleHandler::SetRendererWindowStyles(
-      candidate_style, suggestion_style, ruby_style, candidate_corner_radius,
-      suggestion_corner_radius, candidate_effect_style, suggestion_effect_style);
+      styles.candidate, styles.suggestion, styles.ruby, styles.candidate_radius,
+      styles.suggestion_radius, styles.candidate_effect, styles.suggestion_effect);
 }
 
 void UpdateRendererStyleFromConfig() {

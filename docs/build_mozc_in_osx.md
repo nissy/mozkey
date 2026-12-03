@@ -15,8 +15,6 @@ cd mozc/src
 
 python3 build_tools/update_deps.py
 
-# CMake is also required to build Qt.
-python3 build_tools/build_qt.py --release --confirm_license
 
 bazelisk build package --config release_build
 open bazel-bin/mac/Mozc.pkg
@@ -51,7 +49,6 @@ Building on Mac requires the following software.
     *   [src/.bazeliskrc](../src/.bazeliskrc) controls which version of Bazel is
         used.
 *   Python 3.12 or later.
-*   CMake 3.18.4 or later (to build Qt6)
 
 ## Get the Code
 
@@ -73,46 +70,6 @@ python build_tools/update_deps.py
 In this step, additional build dependencies will be downloaded.
 
 *   [Ninja 1.11.0](https://github.com/ninja-build/ninja/releases/download/v1.11.0/ninja-mac.zip)
-*   [Qt 6.9.1](https://download.qt.io/archive/qt/6.8/6.8.0/submodules/qtbase-everywhere-src-6.9.1.tar.xz)
-
-You can specify `--noqt` option if you would like to use your own Qt binaries.
-
-### Build Qt
-
-```
-python3 build_tools/build_qt.py --release --confirm_license
-```
-
-Drop `--confirm_license` option if you would like to manually confirm the Qt
-license.
-
-You can also specify `--debug` option to build debug version of Mozc.
-
-```
-python3 build_tools/build_qt.py --release --debug --confirm_license
-```
-
-You can also specify `--macos_cpus` option, which has the same semantics as the
-[same name option in Bazel](https://bazel.build/reference/command-line-reference#flag--macos_cpus),
-for cross-build including building a Universal macOS Binary.
-
-```
-# Building x86_64 binaries regardless of the host CPU architecture.
-python3 build_tools/build_qt.py --release --debug --confirm_license --macos_cpus=x86_64
-
-# Building Universal macOS Binary for both x86_64 and arm64.
-python3 build_tools/build_qt.py --release --debug --confirm_license --macos_cpus=x86_64,arm64
-```
-
-You can skip this process if you have already installed Qt prebuilt binaries.
-
-CMake is also required to build Qt. If you use `brew`, you can install `cmake`
-as follows.
-
-```
-brew install cmake
-```
-
 --------------------------------------------------------------------------------
 
 ## Build with Bazel
@@ -129,15 +86,13 @@ open bazel-bin/mac/Mozc.pkg
 To build an Intel64 macOS binary regardless of the host CPU architecture.
 
 ```
-python3 build_tools/build_qt.py --release --debug --confirm_license --macos_cpus=x64_64
-bazelisk build package --config release_build --macos_cpus=x64_64
+bazelisk build package --config release_build --macos_cpus=x86_64
 open bazel-bin/mac/Mozc.pkg
 ```
 
 To build a Universal macOS Binary both x86_64 and arm64.
 
 ```
-python3 build_tools/build_qt.py --release --debug --confirm_license --macos_cpus=x86_64,arm64
 bazelisk build package --config release_build --macos_cpus=x86_64,arm64
 open bazel-bin/mac/Mozc.pkg
 ```
@@ -153,8 +108,7 @@ See [build Mozc in Docker](build_mozc_in_docker.md#unittests) for details.
 ### Edit src/config.bzl
 
 You can modify variables in `src/config.bzl` to fit your environment. Note: `~`
-does not represent the home directory. The exact path should be specified (e.g.
-`MACOS_QT_PATH = "/Users/mozc/myqt"`).
+does not represent the home directory. The exact path should be specified.
 
 Tips: the following command makes the specified file untracked by Git.
 

@@ -161,7 +161,7 @@ absl::string_view GetModeId(CompositionMode mode) {
   }
 }
 
-// The IDs are assigned by mozc_macos_qt_application in bazel/qt.bzl,
+// The IDs are assigned by the macOS tool bundle rules,
 // using MACOS_BUNDLE_ID_PREFIX from config.bzl. Match only dictionary tools.
 bool ShouldSuppressLiveConversion(absl::string_view bundle_id) {
   return bundle_id ==

@@ -95,6 +95,8 @@ int ScaleToBackingPixels(CGFloat value, CGFloat backing_scale) {
              value * std::max<CGFloat>(1.0, backing_scale))));
 }
 
+}  // namespace
+
 NSImage *CreateShadowImage(const WindowShadowGeometry &geometry,
                            uint32_t opacity_percent,
                            CGFloat backing_scale) {
@@ -154,8 +156,6 @@ NSImage *CreateShadowImage(const WindowShadowGeometry &geometry,
   [image addRepresentation:representation];
   return image;
 }
-
-}  // namespace
 
 RendererShadowWindow::RendererShadowWindow()
     : window_(nil),

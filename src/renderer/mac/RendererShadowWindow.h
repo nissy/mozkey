@@ -43,6 +43,9 @@ namespace mozc {
 namespace renderer {
 namespace mac {
 
+NSImage *CreateShadowImage(const WindowShadowGeometry &geometry, uint32_t opacity_percent,
+                           CGFloat backing_scale);
+
 // Owns the transparent visual-only panel used for renderer shadows on macOS.
 // The owner NSWindow keeps the logical renderer geometry used by WindowUtil;
 // this panel is deliberately excluded from positioning and collision logic.
