@@ -37,3 +37,11 @@ exports_files([
     "hiragana.tiff",
     "product_icon.icns",
 ])
+
+# Text Input Sources looks up each menu image by basename in the asset catalog.
+# The loose TIFFs also serve clients that read the icon file URL directly.
+filegroup(
+    name = "input_mode_icons",
+    srcs = glob(["InputModeIcons.xcassets/**"]),
+    visibility = ["//mac:__pkg__"],
+)
