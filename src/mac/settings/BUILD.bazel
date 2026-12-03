@@ -1,0 +1,84 @@
+load("@rules_swift//swift:swift_library.bzl", "swift_library")
+load("//:build_defs.bzl", "mozc_cc_test", "mozc_objc_library", "mozc_py_binary")
+
+mozc_objc_library(
+    name = "bridge",
+    module_name = "SettingsBridge",
+    enable_modules = True,
+    srcs = ["SettingsBridge.mm"],
+    hdrs = ["SettingsBridge.h"],
+    sdk_frameworks = ["Foundation"],
+    deps = [
+        "//base:config_file_stream",
+        "//base:hash",
+        "//base:init_mozc",
+        "//base/mac:mac_util",
+        "//client",
+        "//composer:key_parser",
+        "//composer:key_event_util",
+        "//gui/config_dialog:roman_table_rules",
+        "//composer:english_input_exceptions",
+        "//config:config_handler",
+        "//config:external_dictionary_config",
+        "//config:roman_table_presets",
+        "//protocol:commands_cc_proto",
+        "//session:keymap",
+        "//session:zenz_feedback_store",
+        "@com_google_protobuf//:field_mask_util",
+        "@com_google_protobuf//:json",
+    ],
+)
+
+config_setting(
+    name = "optimized",
+    values = {"compilation_mode": "opt"},
+)
+
+swift_library(
+    name = "app",
+    defines = select({":optimized": [], "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"]}),
+    srcs = glob(["*.swift"]),
+    deps = [":bridge"],
+    visibility = ["//gui/config_dialog:__pkg__"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+mozc_py_binary(
+    name = "keymap_labels",
+    srcs = ["keymap_labels.py"],
+    visibility = ["//gui/config_dialog:__pkg__"],
+)
+
+filegroup(
+    name = "editor_help",
+    srcs = ["EditorHelp.plist"],
+    visibility = ["//gui/config_dialog:__pkg__"],
+)
+
+mozc_objc_library(
+    name = "test_session",
+    testonly = True,
+    module_name = "SettingsTestSession",
+    enable_modules = True,
+    hdrs = ["testing/SettingsSession.h"],
+    srcs = ["testing/SettingsSession.mm"],
+    sdk_frameworks = ["Foundation"],
+    deps = [
+        "//base:system_util", "//client", "//composer:key_parser", "//config:config_handler",
+        "//ipc:ipc_test_util", "//session:session_server",
+    ],
+)
+
+mozc_objc_library(
+    name = "settings_bridge_test_cases",
+    testonly = True,
+    srcs = ["testing/settings_bridge_test.mm"],
+    alwayslink = True,
+    deps = [":bridge", ":test_session", "//protocol:user_dictionary_storage_cc_proto", "//testing:gunit"],
+)
+
+mozc_cc_test(
+    name = "settings_bridge_test",
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [":settings_bridge_test_cases", "//testing:gunit_main"],
+)

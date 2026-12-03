@@ -27,6 +27,8 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+load("@build_bazel_rules_apple//apple:macos.bzl", "macos_application")
+load("//:config.bzl", "MACOS_BUNDLE_ID_PREFIX", "MACOS_MIN_OS_VER")
 load(
     "//:build_defs.bzl",
     "mozc_cc_library",
@@ -38,7 +40,6 @@ load(
     "//bazel:qt.bzl",
     "mozc_cc_qt_binary",
     "mozc_cc_qt_library",
-    "mozc_macos_qt_application",
     "mozc_qt_moc",
     "mozc_qt_rcc",
     "mozc_qt_uic",
@@ -180,6 +181,7 @@ mozc_cc_library(
     name = "roman_table_rules",
     srcs = ["roman_table_rules.cc"],
     hdrs = ["roman_table_rules.h"],
+    visibility = ["//mac/settings:__pkg__"],
 )
 
 mozc_cc_test(
@@ -324,12 +326,30 @@ mozc_infoplist_strings(
     outs = ["Japanese.lproj/InfoPlist.strings"],
 )
 
-mozc_macos_qt_application(
+genrule(
+    name = "native_keymap_labels",
+    srcs = ["keymap_ja.qtts"],
+    outs = ["KeymapLabels.plist"],
+    tools = ["//mac/settings:keymap_labels"],
+    cmd = "$(location //mac/settings:keymap_labels) $(location keymap_ja.qtts) $@",
+)
+
+filegroup(
+    name = "native_preset_licenses",
+    srcs = glob(["roman_table_presets/*.LICENSE", "roman_table_presets/*.BSD-LICENSE"]),
+)
+
+macos_application(
     name = "config_dialog_macos",
+    resources = [":native_keymap_labels", ":native_preset_licenses", "//mac/settings:editor_help"],
+    bundle_id = MACOS_BUNDLE_ID_PREFIX + ".Tool.ConfigDialog",
     bundle_name = "ConfigDialog",
-    strings = [
-        ":infolist_strings_en",
-        ":infolist_strings_ja",
-    ],
-    deps = [":config_dialog_main_lib"],
+    app_icons = ["//data/images/mac:product_icon.icns"],
+    infoplists = ["//gui:mozc_tool_info_plist"],
+    minimum_os_version = MACOS_MIN_OS_VER,
+    strings = [":infolist_strings_en", ":infolist_strings_ja"],
+    version = "//:version_macos",
+    tags = ["manual", "notap"],
+    visibility = ["//:__subpackages__"],
+    deps = ["//mac/settings:app"],
 )

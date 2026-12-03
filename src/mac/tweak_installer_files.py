@@ -58,10 +58,10 @@ def ParseArguments() -> argparse.Namespace:
   return parser.parse_args()
 
 
-def RemoveQtFrameworks(app_dir: str, app_name: str) -> None:
+def RemoveQtFrameworks(app_dir: str, app_name: str, host_app: str) -> None:
   """Change the references to the Qt frameworks."""
   frameworks = ['QtCore', 'QtGui', 'QtPrintSupport', 'QtWidgets']
-  host_dir = '@executable_path/../../../ConfigDialog.app/Contents/Frameworks'
+  host_dir = f'@executable_path/../../../{host_app}.app/Contents/Frameworks'
   app_file = os.path.join(app_dir, f'Contents/MacOS/{app_name}')
 
   for framework in frameworks:
@@ -113,6 +113,7 @@ def SymlinkQtFrameworks(app_dir: str) -> None:
 def TweakQtApps(top_dir: str, oss: bool) -> None:
   """Tweak the resource files for the Qt applications."""
   name = 'Mozc' if oss else 'GoogleJapaneseInput'
+  host_app = 'DictionaryTool'
   sub_qt_apps = [
       'AboutDialog',
       'DictionaryCostInspector',
@@ -122,15 +123,17 @@ def TweakQtApps(top_dir: str, oss: bool) -> None:
       'WordRegisterDialog',
   ]
   for app in sub_qt_apps:
+    if app == host_app:
+      continue
     app_dir = os.path.join(top_dir, f'{name}.app/Contents/Resources/{app}.app')
-    RemoveQtFrameworks(app_dir, app)
+    RemoveQtFrameworks(app_dir, app, host_app)
 
     # Remove the Frameworks directory, if it's empty.
     framework_dir = os.path.join(app_dir, 'Contents/Frameworks')
     if not any(os.scandir(framework_dir)):
       os.rmdir(framework_dir)
 
-  qt_app = f'{top_dir}/{name}.app/Contents/Resources/ConfigDialog.app'
+  qt_app = f'{top_dir}/{name}.app/Contents/Resources/{host_app}.app'
   SymlinkQtFrameworks(qt_app)
 
 

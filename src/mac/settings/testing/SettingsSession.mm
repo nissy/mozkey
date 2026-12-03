@@ -1,0 +1,120 @@
+// Copyright 2026 Mozkey contributors.
+// SPDX-License-Identifier: BSD-3-Clause
+#import "mac/settings/testing/SettingsSession.h"
+
+#include <memory>
+#include "base/system_util.h"
+#include "client/client.h"
+#include "composer/key_parser.h"
+#include "config/config_handler.h"
+#include "ipc/ipc_test_util.h"
+#include "session/session_server.h"
+
+namespace {
+using namespace mozc;
+class TestClients final : public client::ClientFactoryInterface {
+ public:
+  IPCClientFactoryOnMemory ipc;
+  std::unique_ptr<client::ClientInterface> NewClient() override {
+    auto client = std::make_unique<client::Client>();
+    client->SetIPCClientFactory(&ipc);
+    return client;
+  }
+};
+}  // namespace
+
+@implementation MKTestSession {
+  TestClients _clients;
+  std::unique_ptr<mozc::SessionServer> _server;
+  std::unique_ptr<mozc::client::ClientInterface> _ime;
+  mozc::commands::Output _output;
+}
+- (instancetype)initWithDirectory:(NSString*)directory {
+  if (!(self = [super init])) return nil;
+  mozc::SystemUtil::SetUserProfileDirectory(directory.fileSystemRepresentation);
+  mozc::client::ClientFactory::SetClientFactory(&_clients);
+  auto initial = mozc::config::ConfigHandler::GetCopiedConfig();
+  initial.set_use_auto_conversion(false);
+  initial.set_use_live_conversion(false);
+  initial.set_use_zenz_live_correction(false);
+  initial.set_learn_typing_corrections(false);
+  initial.set_live_conversion_delay_msec(100);
+  initial.set_live_conversion_min_key_length(2);
+  initial.set_punctuation_method(mozc::config::Config::COMMA_PERIOD);
+  initial.GetReflection()->MutableUnknownFields(&initial)->AddVarint(20000, 42);
+  mozc::config::ConfigHandler::SetConfig(initial);
+  _server = std::make_unique<mozc::SessionServer>();
+  _server->SetMachPortManager(_clients.ipc.OnMemoryPortManager());
+  if (!_server->Connected()) return nil;
+  _server->LoopAndReturn();
+  _ime = _clients.NewClient();
+  return self;
+}
+- (BOOL)key:(const char*)name {
+  mozc::commands::KeyEvent event;
+  return mozc::KeyParser::ParseKey(name, &event) && _ime->SendKey(event, &_output);
+}
+- (BOOL)type:(const char*)text {
+  for (char c : std::string(text)) if (![self key:std::string(1, c).c_str()]) return NO;
+  return YES;
+}
+- (BOOL)verifyOriginalSettings {
+  return [self type:"ai"] && !_output.live_conversion() && !_output.live_conversion_pending() && [self key:"ESC"];
+}
+- (BOOL)verifyTypingCorrection {
+  if (![self type:"kudasia"] || ![self key:"Backspace"] || ![self key:"Backspace"] ||
+      ![self type:"sai"] || ![self key:"Space"] || ![self key:"Enter"] ||
+      ![self type:"kudasia"] || ![self key:"Space"]) return NO;
+  bool learned = false;
+  for (const auto& c : _output.all_candidate_words().candidates())
+    if (c.annotation().description().find("打ち間違え") != std::string::npos) learned = true;
+  return [self key:"Enter"] && learned;
+}
+- (BOOL)verifyLiveConversion {
+  if (![self type:"ai"]) return NO;
+  if (_output.has_callback()) {
+    auto command = _output.callback().session_command();
+    if (command.type() != mozc::commands::SessionCommand::APPLY_LIVE_CONVERSION ||
+        !_ime->SendCommand(command, &_output)) return NO;
+  }
+  return _output.live_conversion() && [self key:"ESC"];
+}
+- (BOOL)verifyHiraganaCommit {
+  mozc::commands::SessionCommand reset;
+  reset.set_type(mozc::commands::SessionCommand::RESET_CONTEXT);
+  if (!_ime->SendCommand(reset, &_output)) return NO;
+  if (![self type:"ai"] || ![self key:"Ctrl F12"]) return NO;
+  if (!_output.has_result() && _output.has_callback()) {
+    auto command = _output.callback().session_command();
+    if (!_ime->SendCommand(command, &_output)) return NO;
+  }
+  if (_output.result().value() != "あい") {
+    fprintf(stderr, "Hiragana assignment returned: %s\n", _output.DebugString().c_str());
+    return NO;
+  }
+  return YES;
+}
+- (BOOL)verifyPersistedSettings {
+  mozc::config::ConfigHandler::Reload();
+  mozc::config::Config config;
+  return _ime->GetConfig(&config) && config.use_live_conversion() && config.learn_typing_corrections() &&
+         config.punctuation_method() == mozc::config::Config::COMMA_PERIOD && [&config] {
+           const auto& fields = config.GetReflection()->GetUnknownFields(config);
+           for (int i = 0; i < fields.field_count(); ++i) {
+             const auto& field = fields.field(i);
+             if (field.number() == 20000 && field.varint() == 42) return true;
+           }
+           return false;
+         }();
+}
+- (void)shutdown {
+  _ime.reset();
+  mozc::commands::Input shutdown;
+  shutdown.set_type(mozc::commands::Input::SHUTDOWN);
+  std::string response;
+  _clients.ipc.NewClient("session")->Call(shutdown.SerializeAsString(), &response, absl::Seconds(3));
+  _server->Wait();
+  _server.reset();
+  mozc::client::ClientFactory::SetClientFactory(nullptr);
+}
+@end
