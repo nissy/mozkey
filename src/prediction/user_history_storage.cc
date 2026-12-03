@@ -126,6 +126,7 @@ void UserHistoryStorage::Clear() {
   canceled_ = false;
   auto lock = AcquireUniqueLock();
   dic_ = std::make_unique<DicCache>(kLruCacheSize);
+  typing_corrections_.Clear();
   needs_sync_ = true;
   Save();
 }
@@ -137,6 +138,7 @@ bool UserHistoryStorage::Load() {
   if (!storage.Load(&input)) {
     auto lock = AcquireUniqueLock();
     dic_->Clear();
+    typing_corrections_.Clear();
     needs_sync_ = false;
     LOG(ERROR) << "Can't load user history data.";
     return false;
@@ -146,6 +148,7 @@ bool UserHistoryStorage::Load() {
   if (!proto.ParseFromString(input)) {
     auto lock = AcquireUniqueLock();
     dic_->Clear();
+    typing_corrections_.Clear();
     needs_sync_ = false;
     LOG(ERROR) << "ParseFromString failed. message looks broken";
     return false;
@@ -161,6 +164,10 @@ bool UserHistoryStorage::Load(user_history_predictor::UserHistory&& proto) {
   auto lock = AcquireUniqueLock();
 
   dic_->Clear();
+  typing_corrections_.Clear();
+  for (const TypingCorrection& correction : proto.typing_corrections()) {
+    typing_corrections_.Insert(correction.source(), correction);
+  }
 
   // 1) After loading `dic_` no need to sync.
   // 2) When AsyncLoad is canceled, `dic_` has incomplete data,
@@ -206,6 +213,12 @@ bool UserHistoryStorage::Save() {
     // Enters syncer's critical section.
     auto lock = AcquireUniqueLock();
 
+    // Preserve changes made after this snapshot for the next save.
+    if (!needs_sync_.exchange(false)) return true;
+    for (const auto& item : typing_corrections_) {
+      *proto.add_typing_corrections() = item.value;
+    }
+    absl::c_reverse(*proto.mutable_typing_corrections());
     proto.mutable_entries()->Reserve(dic_->Size());
 
     for (const DicElement& elm : *dic_) {
@@ -221,6 +234,7 @@ bool UserHistoryStorage::Save() {
 
   std::string output;
   if (!proto.AppendToString(&output)) {
+    needs_sync_ = true;
     LOG(ERROR) << "AppendToString failed";
     return false;
   }
@@ -228,19 +242,108 @@ bool UserHistoryStorage::Save() {
   // Remove the storage file when proto is empty because
   // storing empty file causes an error.
   if (output.empty()) {
-    FileUtil::UnlinkIfExists(filename()).IgnoreError();
-    return true;
+    if (FileUtil::UnlinkIfExists(filename()).ok()) return true;
+    needs_sync_ = true;
+    return false;
   }
 
   storage::EncryptedStringStorage storage(filename());
   if (!storage.Save(output)) {
+    needs_sync_ = true;
     LOG(ERROR) << "Can't save user history data.";
     return false;
   }
 
-  needs_sync_ = false;
-
   return true;
+}
+
+std::optional<UserHistoryStorage::CorrectionChange>
+UserHistoryStorage::RecordTypingCorrection(absl::string_view before,
+                                           absl::string_view key,
+                                           absl::string_view value,
+                                           uint32_t revert_id) {
+  auto lock = AcquireUniqueLock();
+  const uint64_t target = Fingerprint(key, value);
+  const Entry* entry = dic_->LookupWithoutInsert(target);
+  if (!entry || entry->removed() || entry->suggestion_freq() == 0)
+    return std::nullopt;
+  const uint64_t source = Fingerprint(before, "");
+  const TypingCorrection* previous =
+      typing_corrections_.LookupWithoutInsert(source);
+  CorrectionChange change{source, std::nullopt};
+  TypingCorrection correction;
+  if (previous) change.previous = *previous;
+  correction.set_source(source);
+  correction.set_target(target);
+  correction.set_observations(previous && previous->target() == target ? 2 : 1);
+  correction.set_last_revert_id(revert_id);
+  typing_corrections_.Insert(source, std::move(correction));
+  needs_sync_ = true;
+  return change;
+}
+
+std::optional<UserHistoryStorage::CorrectionMatch>
+UserHistoryStorage::LookupTypingCorrection(absl::string_view key) const {
+  auto lock = AcquireUniqueLock();
+  if (typing_corrections_.empty()) return std::nullopt;
+  const TypingCorrection* correction =
+      typing_corrections_.LookupWithoutInsert(Fingerprint(key, ""));
+  if (!correction) return std::nullopt;
+  const Entry* entry = dic_->LookupWithoutInsert(correction->target());
+  if (!entry || entry->removed() || entry->suggestion_freq() == 0)
+    return std::nullopt;
+  return CorrectionMatch{entry->key(), entry->value(),
+                         correction->observations() == 1
+                             ? std::optional(correction->last_revert_id())
+                             : std::nullopt};
+}
+
+std::optional<UserHistoryStorage::CorrectionChange>
+UserHistoryStorage::ConfirmTypingCorrection(absl::string_view before,
+                                            absl::string_view value,
+                                            uint32_t observation_id,
+                                            uint32_t revert_id) {
+  auto lock = AcquireUniqueLock();
+  const uint64_t source = Fingerprint(before, "");
+  TypingCorrection* correction =
+      typing_corrections_.MutableLookupWithoutInsert(source);
+  if (!correction || correction->observations() != 1 ||
+      correction->last_revert_id() != observation_id) {
+    return std::nullopt;
+  }
+  const Entry* entry = dic_->LookupWithoutInsert(correction->target());
+  if (!entry || entry->value() != value || entry->removed() ||
+      entry->suggestion_freq() == 0) {
+    return std::nullopt;
+  }
+  CorrectionChange change{source, *correction};
+  correction->set_observations(2);
+  correction->set_last_revert_id(revert_id);
+  needs_sync_ = true;
+  return change;
+}
+
+void UserHistoryStorage::ClearTypingCorrections() {
+  Wait();
+  auto lock = AcquireUniqueLock();
+  if (!typing_corrections_.empty()) {
+    typing_corrections_.Clear();
+    needs_sync_ = true;
+  }
+}
+
+void UserHistoryStorage::RevertTypingCorrection(const CorrectionChange& change,
+                                                uint32_t revert_id) {
+  auto lock = AcquireUniqueLock();
+  const TypingCorrection* current =
+      typing_corrections_.LookupWithoutInsert(change.source);
+  if (!current || current->last_revert_id() != revert_id) return;
+  if (change.previous) {
+    typing_corrections_.Insert(change.source, *change.previous);
+  } else {
+    typing_corrections_.Erase(change.source);
+  }
+  needs_sync_ = true;
 }
 
 UserHistoryStorage::UniqueLock UserHistoryStorage::AcquireUniqueLock() const {

@@ -463,8 +463,9 @@ ComposerData::ComposerData(
     std::vector<commands::SessionCommand::CompositionEvent>
         compositions_for_handwriting,
     bool suppress_language_aware_raw_input,
-    bool has_shifted_ascii_rescue_context)
-    : composition_(std::move(composition)),
+    bool has_shifted_ascii_rescue_context, TypingEdit typing_edit)
+    : typing_edit_(std::move(typing_edit)),
+      composition_(std::move(composition)),
       position_(position),
       input_mode_(input_mode),
       suppress_language_aware_raw_input_(suppress_language_aware_raw_input),
@@ -488,6 +489,32 @@ std::string ComposerData::GetStringForPreedit() const {
 
 std::string ComposerData::GetQueryForConversion() const {
   return common::GetQueryForConversion(composition_);
+}
+
+absl::string_view ComposerData::GetCorrectedFromReading() const {
+  if (typing_edit_.raw.empty()) return {};
+  const std::string raw = GetRawString();
+  absl::string_view before = typing_edit_.raw;
+  absl::string_view after = raw;
+  if (after.size() < 4 || after.size() > 48 ||
+      after.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != after.npos) {
+    return {};
+  }
+  while (!before.empty() && !after.empty() && before.front() == after.front()) {
+    before.remove_prefix(1);
+    after.remove_prefix(1);
+  }
+  while (!before.empty() && !after.empty() && before.back() == after.back()) {
+    before.remove_suffix(1);
+    after.remove_suffix(1);
+  }
+  if ((before.size() <= 1 && after.size() <= 1 &&
+       !(before.empty() && after.empty())) ||
+      (before.size() == 2 && after.size() == 2 &&
+       before.front() == after.back() && before.back() == after.front())) {
+    return typing_edit_.reading;
+  }
+  return {};
 }
 
 std::string ComposerData::GetQueryForPrediction() const {
@@ -594,7 +621,7 @@ ComposerData Composer::CreateComposerData() const {
   return ComposerData(composition_, position_, input_mode_, input_field_type_,
                       source_text_, compositions_for_handwriting_,
                       suppress_language_aware_raw_input_,
-                      shifted_ascii_rescue_prefix_length_ != 0);
+                      shifted_ascii_rescue_prefix_length_ != 0, typing_edit_);
 }
 
 void Composer::Reset() {
@@ -796,6 +823,7 @@ bool Composer::ProcessCompositionInput(CompositionInput input) {
   }
 
   InvalidateShiftedAsciiRescueContextForEdit(position_);
+  if (position_ < GetLength()) RememberTypingEdit();
   position_ = composition_.InsertInput(position_, std::move(input));
   is_new_input_ = false;
   return true;
@@ -982,19 +1010,38 @@ void Composer::DeleteAt(size_t pos) {
   }
 }
 
+void Composer::RememberTypingEdit() {
+  if (!typing_edit_.raw.empty() || !config_->learn_typing_corrections() ||
+      config_->history_learning_level() != config::Config::DEFAULT_HISTORY ||
+      config_->incognito_mode() || request_->is_incognito_mode() ||
+      input_field_type_ != commands::Context::NORMAL ||
+      input_mode_ != transliteration::HIRAGANA ||
+      config_->preedit_method() != config::Config::ROMAN || GetLength() > 48) {
+    return;
+  }
+  std::string raw = GetRawString();
+  if (raw.size() >= 4 && raw.size() <= 48 &&
+      raw.find_first_not_of("abcdefghijklmnopqrstuvwxyz") == raw.npos) {
+    typing_edit_ = {std::move(raw), GetQueryForConversion()};
+  }
+}
+
 void Composer::Delete() {
+  if (position_ < GetLength()) RememberTypingEdit();
   InvalidateShiftedAsciiRescueContextForEdit(position_);
   position_ = composition_.DeleteAt(position_);
   UpdateInputMode();
 }
 
 void Composer::DeleteRange(size_t pos, size_t length) {
+  typing_edit_ = {};  // A partial commit starts a different learning unit.
   for (int i = 0; i < length && pos < composition_.GetLength(); ++i) {
     DeleteAt(pos);
   }
 }
 
 void Composer::EditErase() {
+  typing_edit_ = {};
   composition_.Erase();
   position_ = 0;
   suppress_language_aware_raw_input_ = false;
@@ -1014,6 +1061,7 @@ void Composer::Backspace() {
   // At first, move to left.
   // Now the cursor is between 'new current character'
   // and 'character to be deleted'.
+  RememberTypingEdit();
   --position_;
 
   // Update input mode based on both 'new current character' and
@@ -1534,6 +1582,7 @@ void Composer::set_source_text(const absl::string_view source_text) {
 }
 
 void Composer::SetInputFieldType(commands::Context::InputFieldType type) {
+  if (type != input_field_type_) typing_edit_ = {};
   input_field_type_ = type;
 }
 

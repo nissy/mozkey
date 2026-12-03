@@ -6275,6 +6275,7 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
   SET_CHECKBOX(t13nConversionCheckBox, use_t13n_conversion);
   SET_CHECKBOX(zipcodeConversionCheckBox, use_zip_code_conversion);
   SET_CHECKBOX(spellingCorrectionCheckBox, use_spelling_correction);
+  SET_CHECKBOX(learnTypingCorrectionsCheckBox, learn_typing_corrections);
   external_dictionary_enabled_->setChecked(config.enable_external_dictionary());
   external_dictionary_sources_ = config::GetExternalDictionarySources(config);
   external_dictionary_summary_->setText(
@@ -6703,6 +6704,7 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   GET_CHECKBOX(t13nConversionCheckBox, use_t13n_conversion);
   GET_CHECKBOX(zipcodeConversionCheckBox, use_zip_code_conversion);
   GET_CHECKBOX(spellingCorrectionCheckBox, use_spelling_correction);
+  GET_CHECKBOX(learnTypingCorrectionsCheckBox, learn_typing_corrections);
   config->set_enable_external_dictionary(
       external_dictionary_enabled_->isChecked());
   config::SetExternalDictionarySources(external_dictionary_sources_, config);

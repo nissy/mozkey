@@ -231,6 +231,9 @@ bool Engine::LookupDictionaryCostEntries(
 bool Engine::ClearUserHistory() {
   if (converter_) {
     converter_->rewriter().Clear();
+    auto& history = converter_->modules().GetUserHistoryStorage();
+    history.ClearTypingCorrections();
+    history.AsyncSave();
   }
   return true;
 }

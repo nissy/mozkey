@@ -159,6 +159,7 @@ prediction::Result CandidateToResult(const Candidate& candidate) {
   result.cost = candidate.cost;
   result.attributes = candidate.attributes;
   result.ranking_constraints = candidate.ranking_constraints;
+  result.pending_typing_correction_id = candidate.pending_typing_correction_id;
   result.consumed_key_size = candidate.consumed_key_size;
   result.inner_segment_boundary = candidate.inner_segment_boundary;
   if (result.inner_segment_boundary.empty()) {

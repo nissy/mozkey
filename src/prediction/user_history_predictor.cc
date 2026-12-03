@@ -2203,30 +2203,49 @@ void UserHistoryPredictor::Finish(const ConversionRequest& request,
 
   last_committed_entries_.store(nullptr);
 
-  if (results.empty() || (results.front().attributes &
-                          converter::Attribute::NO_SUGGEST_LEARNING)) {
-    MOZC_VLOG(2) << "NO_SUGGEST_LEARNING";
-    return;
-  }
-
-  if (IsPrivacySensitive(results)) {
-    MOZC_VLOG(2) << "do not remember privacy sensitive input";
-    return;
-  }
+  if (results.empty() || IsPrivacySensitive(results)) return;
 
   RevertEntries revert_entries;
   revert_entries.reversible_external_learning =
       request.options().reversible_external_learning;
 
-  const SegmentsForLearning learning_segments =
-      MakeLearningSegments(request, results);
+  const Result& selected = results.front();
+  if (selected.pending_typing_correction_id &&
+      (selected.attributes & converter::Attribute::RERANKED) &&
+      !(selected.ranking_constraints & converter::RankingConstraint::NO_TOP) &&
+      request.AllowsLearnedTypingCorrection() &&
+      selected.key == request.composer().GetQueryForConversion()) {
+    revert_entries.typing_correction = storage_.ConfirmTypingCorrection(
+        selected.key, selected.value, *selected.pending_typing_correction_id,
+        revert_id);
+  }
 
-  InsertHistory(request, learning_segments, revert_entries);
+  // A generated correction can confirm the existing mapping without creating
+  // an ordinary history entry for the mistyped reading.
+  if (!(selected.attributes & converter::Attribute::NO_SUGGEST_LEARNING)) {
+    const SegmentsForLearning learning_segments =
+        MakeLearningSegments(request, results);
+    InsertHistory(request, learning_segments, revert_entries);
 
-  MaybeRemoveUnselectedHistory(results, revert_entries);
+    if (!revert_entries.typing_correction &&
+        request.AllowsLearnedTypingCorrection() &&
+        !revert_entries.entries.empty() &&
+        !(selected.attributes & converter::Attribute::NO_LEARNING) &&
+        !(selected.ranking_constraints &
+          converter::RankingConstraint::NO_TOP)) {
+      const absl::string_view before =
+          request.composer().GetCorrectedFromReading();
+      if (!before.empty() && before != selected.key &&
+          selected.key == request.composer().GetQueryForConversion()) {
+        revert_entries.typing_correction = storage_.RecordTypingCorrection(
+            before, selected.key, selected.value, revert_id);
+      }
+    }
+    MaybeRemoveUnselectedHistory(results, revert_entries);
+  }
 
-  if (!revert_entries.entries.empty()) {
-    revert_entries.result = results.front();
+  if (!revert_entries.entries.empty() || revert_entries.typing_correction) {
+    revert_entries.result = selected;
     revert_cache_.Insert(revert_id, std::move(revert_entries));
   }
 }
@@ -2541,6 +2560,12 @@ void UserHistoryPredictor::Revert(uint32_t revert_id) {
   RevertEntries revert_entries;
   if (!revert_cache_.Lookup(revert_id, &revert_entries)) {
     return;
+  }
+
+  if (revert_entries.typing_correction) {
+    storage_.RevertTypingCorrection(*revert_entries.typing_correction,
+                                    revert_id);
+    if (revert_entries.entries.empty()) return;
   }
 
   // `last_committed_entries` keeps the original entries before Revert.

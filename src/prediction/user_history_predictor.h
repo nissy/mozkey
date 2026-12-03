@@ -420,6 +420,7 @@ class UserHistoryPredictor : public PredictorInterface {
                             EntryPriorityQueue& entry_queue) const;
 
   struct RevertEntries {
+    std::optional<UserHistoryStorage::CorrectionChange> typing_correction;
     // The result committed.
     Result result;
 

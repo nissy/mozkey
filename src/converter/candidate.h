@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <tuple>
@@ -181,6 +182,12 @@ class Candidate {
   // Final ordering constraints. These are separate from scoring attributes so
   // that score/history changes cannot violate hard candidate-ordering policy.
   uint8_t ranking_constraints = RankingConstraint::NONE;
+  // Corrected reading for the candidate-window annotation, separate from
+  // the input key and the description that can be saved in history.
+  std::string learned_typing_correction_reading;
+  // Identifies the manual correction that offered this candidate for
+  // confirmation.
+  std::optional<uint32_t> pending_typing_correction_id;
 
   Category category = DEFAULT_CATEGORY;
 

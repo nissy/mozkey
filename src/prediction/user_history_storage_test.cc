@@ -65,6 +65,67 @@ class UserHistoryStorageTestPeer
   PEER_STATIC_METHOD(MigrateNextEntries);
 };
 
+TEST_F(UserHistoryStorageTest, TypingCorrectionsPersistAndUndoIndependently) {
+  UserHistoryStorage storage;
+  storage.Wait();
+  Entry entry;
+  entry.set_key("ください");
+  entry.set_value("下さい");
+  entry.set_suggestion_freq(1);
+  storage.Insert(entry);
+  const auto first =
+      storage.RecordTypingCorrection("くだしあ", "ください", "下さい", 1);
+  ASSERT_TRUE(first);
+  const auto checked = storage.LookupTypingCorrection("くだしあ");
+  ASSERT_TRUE(checked.has_value());
+  EXPECT_EQ(checked->pending_confirmation_id, 1);
+  const auto second =
+      storage.RecordTypingCorrection("くだしあ", "ください", "下さい", 2);
+  ASSERT_TRUE(second);
+  storage.RevertTypingCorrection(*first, 1);  // A newer edit owns this mapping.
+  ASSERT_TRUE(storage.Save());
+  ASSERT_TRUE(storage.Load());
+  const auto match = storage.LookupTypingCorrection("くだしあ");
+  ASSERT_TRUE(match);
+  EXPECT_EQ(match->value, "下さい");
+  EXPECT_FALSE(match->pending_confirmation_id.has_value());
+  storage.RevertTypingCorrection(*second, 2);
+  ASSERT_TRUE(storage.LookupTypingCorrection("くだしあ"));
+  EXPECT_EQ(storage.LookupTypingCorrection("くだしあ")->pending_confirmation_id,
+            1);
+  storage.RevertTypingCorrection(*first, 1);
+  EXPECT_FALSE(storage.LookupTypingCorrection("くだしあ"));
+  ASSERT_TRUE(
+      storage.RecordTypingCorrection("くだしあ", "ください", "下さい", 3));
+  storage.Clear();
+  EXPECT_FALSE(storage.LookupTypingCorrection("くだしあ"));
+}
+
+TEST_F(UserHistoryStorageTest, OnlyConfirmsThePendingObservationOnce) {
+  UserHistoryStorage storage;
+  storage.Wait();
+  Entry entry;
+  entry.set_key("ください");
+  entry.set_value("下さい");
+  entry.set_suggestion_freq(1);
+  storage.Insert(entry);
+  ASSERT_TRUE(
+      storage.RecordTypingCorrection("くだしあ", "ください", "下さい", 1));
+  EXPECT_FALSE(storage.ConfirmTypingCorrection("くだしあ", "下さい", 9, 2));
+  EXPECT_FALSE(storage.ConfirmTypingCorrection("くだしあ", "ください", 1, 2));
+  const auto change =
+      storage.ConfirmTypingCorrection("くだしあ", "下さい", 1, 2);
+  ASSERT_TRUE(change);
+  EXPECT_FALSE(storage.ConfirmTypingCorrection("くだしあ", "下さい", 1, 3));
+  ASSERT_TRUE(storage.Save());
+  ASSERT_TRUE(storage.Load());
+  const auto match = storage.LookupTypingCorrection("くだしあ");
+  ASSERT_TRUE(match);
+  EXPECT_FALSE(match->pending_confirmation_id.has_value());
+  storage.RevertTypingCorrection(*change, 2);
+  EXPECT_TRUE(storage.ConfirmTypingCorrection("くだしあ", "下さい", 1, 4));
+}
+
 TEST_F(UserHistoryStorageTest, BasicTest) {
   UserHistoryStorage storage;
   storage.Wait();

@@ -90,5 +90,13 @@ message UserHistory {
     reserved 21; // Deprecated spelling_correction
   }
 
+  // Links a mistyped reading to an existing, independently deletable entry.
+  message TypingCorrection {
+    optional fixed64 source = 1;
+    optional fixed64 target = 2;
+    optional uint32 observations = 3;
+    optional uint32 last_revert_id = 4;
+  }
+  repeated TypingCorrection typing_corrections = 7;
   repeated Entry entries = 6;
 }
