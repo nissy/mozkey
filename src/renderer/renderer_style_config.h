@@ -30,10 +30,27 @@
 #ifndef MOZC_RENDERER_RENDERER_STYLE_CONFIG_H_
 #define MOZC_RENDERER_RENDERER_STYLE_CONFIG_H_
 
+#include <optional>
+
 #include "renderer/renderer_color_theme.h"
+#include "renderer/renderer_style_handler.h"
 
 namespace mozc {
 namespace renderer {
+
+struct RendererWindowStyles {
+  RendererStyle candidate;
+  RendererStyle suggestion;
+  RendererStyleHandler::RubyWindowStyle ruby;
+  uint32_t candidate_radius;
+  uint32_t suggestion_radius;
+  RendererStyleHandler::CandidateWindowEffectStyle candidate_effect;
+  RendererStyleHandler::CandidateWindowEffectStyle suggestion_effect;
+};
+
+// Resolve a snapshot without reading or publishing process-wide settings.
+RendererWindowStyles ResolveRendererWindowStyles(
+    const config::Config& config, std::optional<SystemColorTheme> platform_theme);
 
 // Use the platform-supplied appearance when AUTO is selected. The Qt renderer
 // obtains this from QStyleHints instead of the non-Qt platform API.

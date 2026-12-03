@@ -35,11 +35,26 @@ config_setting(
     values = {"compilation_mode": "opt"},
 )
 
+mozc_objc_library(
+    name = "appearance_preview",
+    module_name = "SettingsAppearancePreview",
+    enable_modules = True,
+    srcs = ["AppearancePreview.mm"],
+    hdrs = ["AppearancePreview.h"],
+    sdk_frameworks = ["AppKit"],
+    deps = [
+        "//renderer:mozc_renderer_lib_macos",
+        "//renderer:renderer_style_config",
+        "//renderer:window_util",
+        "@com_google_protobuf//:json",
+    ],
+)
+
 swift_library(
     name = "app",
     defines = select({":optimized": [], "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"]}),
     srcs = glob(["*.swift"]),
-    deps = [":bridge"],
+    deps = [":appearance_preview", ":bridge"],
     visibility = ["//gui/config_dialog:__pkg__"],
     target_compatible_with = ["@platforms//os:macos"],
 )
@@ -98,5 +113,12 @@ swift_test(
     defines = select({":optimized": [], "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"]}),
     srcs = ["SettingsStore.swift", "testing/SettingsFileTest.swift"],
     deps = [":bridge", ":test_session"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+swift_test(
+    name = "appearance_preview_test",
+    srcs = ["AppearancePage.swift", "SettingsControls.swift", "SettingsStore.swift", "testing/AppearancePreviewTest.swift"],
+    deps = [":appearance_preview", ":bridge", ":test_session"],
     target_compatible_with = ["@platforms//os:macos"],
 )

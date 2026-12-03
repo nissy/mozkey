@@ -64,6 +64,10 @@ enum ColumnType {
 // setCandidateWindow: sets the candidate window to be rendered.
 - (void)setCandidateWindow:(const mozc::commands::CandidateWindow *)candidate_window;
 
+- (void)setCandidateWindow:(const mozc::commands::CandidateWindow *)candidateWindow
+                     style:(const mozc::renderer::RendererStyle &)style
+              cornerRadius:(CGFloat)cornerRadius;
+
 // Sets the host writing direction resolved by CandidateController.
 - (void)setWritingDirection:(mozc::renderer::mac::WritingDirection)writing_direction;
 

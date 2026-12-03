@@ -1,0 +1,35 @@
+// Copyright 2026 Mozkey contributors.
+// SPDX-License-Identifier: BSD-3-Clause
+#ifndef MOZC_RENDERER_MAC_WINDOW_CONTENT_H_
+#define MOZC_RENDERER_MAC_WINDOW_CONTENT_H_
+
+#import <AppKit/AppKit.h>
+#include <string>
+#include "renderer/conversion_status_indicator.h"
+#include "renderer/renderer_style_handler.h"
+
+namespace mozc::renderer::mac {
+// Content drawn inside both the IME panels and the embedded settings preview.
+struct WindowContentLayout {
+  NSSize size;
+  CGFloat corner_radius;
+  uint32_t opacity;
+  RendererStyleHandler::WindowShadowStyle shadow;
+};
+
+struct RubyContentLayout {
+  WindowContentLayout body;
+  int composition_gap;
+  int text_top_offset;
+};
+
+NSView *CreateRubyView();
+RubyContentLayout LayoutRubyContent(NSView *view, const std::string &reading,
+    const RendererStyleHandler::RubyWindowStyle &appearance, bool vertical,
+    int maximum_width, int maximum_height);
+
+NSView *CreateStatusView();
+WindowContentLayout LayoutStatusContent(NSView *view, ConversionDisplayStatus state,
+    const config::Config::ConversionStatusIndicatorStyle &style, bool vertical);
+}  // namespace mozc::renderer::mac
+#endif  // MOZC_RENDERER_MAC_WINDOW_CONTENT_H_

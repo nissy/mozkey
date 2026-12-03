@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 import AppKit
 import SwiftUI
+import SettingsAppearancePreview
 
 private struct PaletteField {
     let key: String, title: String
@@ -38,9 +39,33 @@ private func fontRow(_ key: String, _ store: SettingsStore) -> some View {
         }.labelsHidden().frame(maxWidth: 220)
     }
 }
+struct RendererPreview: NSViewRepresentable {
+    let values: [String: Any]
+    let kind: String
+    var state = "reading"
+    @Environment(\.colorScheme) private var scheme
+
+    init(store: SettingsStore, kind: String, state: String = "reading") {
+        self.kind = kind
+        self.state = state
+        values = store.values.filter { key, _ in
+            key.hasPrefix("candidate_window_") || key.hasPrefix("suggest_window_") ||
+            key.hasPrefix("ruby_window_") || key.hasPrefix("conversion_status_indicator_style.") ||
+            ["show_live_conversion_ruby_window", "show_conversion_status_indicator", "selection_shortcut"].contains(key)
+        }
+    }
+
+    func makeNSView(context: Context) -> MKAppearancePreview { MKAppearancePreview(frame: .zero) }
+    func updateNSView(_ view: MKAppearancePreview, context: Context) {
+        view.update(withValues: values, kind: kind, state: state, dark: scheme == .dark)
+    }
+}
+
 struct AppearancePage: View {
     @ObservedObject var store: SettingsStore
     @State private var window = "candidate"
+    @State private var previewState = "reading"
+    @State private var suggestionState = "input"
     @State private var selectedStatusPreset: Int?
     @State private var statusPresets: [[String: NSObject]] = []
     @Environment(\.colorScheme) private var scheme
@@ -73,50 +98,6 @@ struct AppearancePage: View {
         default: return scheme == .dark ? f.dark : f.light
         }
     }
-    private func tint(_ i: Int) -> Color { rgb(resolved(palette[i], window: window)) }
-    private var sample: some View {
-        let scale = CGFloat(store.number(prefix+"size_percent"))/100
-        let fontName = store.string(prefix+"font_name")
-        let size = 13 * scale
-        let font = fontName.isEmpty ? Font.system(size: size) : .custom(fontName, size: size)
-        let radius = CGFloat(store.number(prefix+"custom_corner_radius"))
-        let angle = Double(store.number(prefix+"shadow_angle_degrees")) * .pi / 180
-        let distance = CGFloat(store.number(prefix+"shadow_distance"))
-        let weights: [Int:Font.Weight] = [100:.ultraLight,200:.thin,300:.light,400:.regular,500:.medium,600:.semibold,700:.bold,800:.heavy,900:.black]
-        let weight = weights[store.number(prefix+"font_weight")] ?? .regular
-        let content = sampleContent.padding(6).frame(maxWidth: ruby ? 240 : 300)
-            .foregroundColor(tint(1)).font(font.weight(weight))
-        let shape = RoundedRectangle(cornerRadius: radius)
-        let styled = content.background(shape.fill(tint(0))).overlay(shape.stroke(tint(4)))
-        let opacity = Double(store.number(prefix+"opacity_percent")) / 100.0
-        let shadowColor = Color.black.opacity(Double(store.number(prefix+"shadow_opacity_percent")) / 100.0)
-        let blur = CGFloat(store.number(prefix+"shadow_size")) / 2.0
-        let dx = CGFloat(Darwin.cos(angle)) * distance
-        let dy = CGFloat(Darwin.sin(angle)) * distance
-        return styled.opacity(opacity).shadow(color: shadowColor, radius: blur, x: dx, y: dy)
-            .frame(maxWidth: .infinity, minHeight: 135)
-    }
-    private var sampleContent: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if ruby { Text("きょうはいいてんきです").padding(.horizontal, CGFloat(store.number("ruby_window_horizontal_padding")))
-                    .padding(.vertical, CGFloat(store.number("ruby_window_vertical_padding"))) }
-            else {
-                ForEach(0..<3, id: \.self) { i in
-                    HStack {
-                        Text("\(i + 1)").foregroundColor(tint(5)).padding(.horizontal, 4).background(tint(6))
-                        Text(["今日はいい天気です","今日もいい天気です","今日は良い天気"][i])
-                        Spacer()
-                        if i == 0 { Text("変換").font(.caption).foregroundColor(tint(7)) }
-                        Rectangle().fill(i == 0 ? tint(12) : tint(11)).frame(width: 3)
-                    }.padding(3).background(i == 0 ? tint(2) : .clear)
-                        .overlay(RoundedRectangle(cornerRadius: 2).stroke(i == 0 ? tint(3) : .clear))
-                }
-                HStack { Text("変換候補").font(.caption); Spacer(); Text("1 / 3").font(.caption) }
-                    .padding(.horizontal, 3).foregroundColor(tint(8)).background(tint(9))
-                    .overlay(Rectangle().fill(tint(10)).frame(height: 1), alignment: .top)
-            }
-        }
-    }
     var body: some View {
         Card("候補・サジェスト・ルビウィンドウの外観") {
             HStack { Spacer(); Button("初期化") {
@@ -126,8 +107,18 @@ struct AppearancePage: View {
             Picker("ウィンドウ",selection: $window) {
                 Text("候補ウィンドウ").tag("candidate"); Text("サジェストウィンドウ").tag("suggest"); Text("ルビウィンドウ").tag("ruby")
             }.labelsHidden().pickerStyle(.segmented)
-            Text("プレビュー（表示例）").font(.caption)
-            sample
+            Text(ruby && store.number("ruby_window_placement_mode") == 1
+                 ? "プレビュー（枠内を画面に見立てた固定位置）" : "プレビュー（横書きの表示例）").font(.caption)
+            if window == "suggest" {
+                Picker("表示例の状態", selection: $suggestionState) {
+                    Text("入力中").tag("input")
+                    Text("候補選択中").tag("prediction")
+                }.pickerStyle(.segmented)
+            }
+            RendererPreview(store: store, kind: window, state: suggestionState)
+                .frame(height: max(170, CGFloat(store.number(prefix + "size_percent")) * (ruby ? 0.7 : 1.45)))
+                .background(Color(nsColor: .textBackgroundColor))
+                .accessibilityLabel("横書きの" + (ruby ? "ルビ" : window == "suggest" ? "サジェスト" : "候補") + "のプレビュー")
             Divider()
             Text("外観").font(.headline)
             SettingRow("配色テーマ") {
@@ -208,39 +199,18 @@ struct AppearancePage: View {
     private let detail: [(String,String,ClosedRange<Int>,String)] = [
         ("影のぼかし","shadow_size",0...24,"px"),("影の濃さ","shadow_opacity_percent",0...100,"%"),("影の方向","shadow_angle_degrees",0...359,"°"),
         ("影の距離","shadow_distance",0...24,"px"),("水平方向の補正","offset_x",-100...100,"px"),("垂直方向の補正","offset_y",-100...100,"px"),("文字との間隔","gap",0...60,"px")]
-    private func chip(_ i: Int) -> some View {
-        let circle = store.number(status+"shape") == 1
-        let height = CGFloat(store.number(status+"height"))
-        let radius = store.number(status+"shape") == 2 ? CGFloat(store.number(status+"corner_radius")) : height / 2
-        let label = store.number(status+"label")
-        let text = label == 2 ? "" : (circle || label == 1 ? ["M","…","Z","あ"][i] : ["Mozc","Zenz…","Zenz","入力中"][i])
-        let size = CGFloat(store.number(status+"font_size"))
-        let family = store.string(status+"font_family")
-        let shape = RoundedRectangle(cornerRadius: radius)
-        let angle = Double(store.number(status+"shadow_angle_degrees")) * .pi / 180.0
-        let distance = Double(store.number(status+"shadow_distance"))
-        let color = Color.black.opacity(Double(store.number(status+"shadow_opacity_percent")) / 100.0)
-        return Text(text).font(family.isEmpty ? .system(size: size, weight: .medium) : .custom(family, size: size))
-            .foregroundColor(rgb(store.number(status+"text_color")))
-            .frame(minWidth: circle ? height : CGFloat(store.number(status+"width")), minHeight: height)
-            .background(shape.fill(rgb(store.number(status+statusColors[i].1))))
-            .overlay(shape.strokeBorder(rgb(store.number(status+"border_color")), lineWidth: CGFloat(store.number(status+"border_width"))))
-            .opacity(Double(store.number(status+"opacity_percent"))/100.0)
-            .shadow(color: color, radius: CGFloat(store.number(status+"shadow_size")) / 2,
-                    x: CGFloat(Darwin.cos(angle)*distance), y: CGFloat(Darwin.sin(angle)*distance))
-    }
     private var indicator: some View {
         Card("変換状態インジケータ") {
             Toggle("未確定文字の近くに表示する",isOn: store.toggle("show_conversion_status_indicator"))
             Text("プレビュー").font(.caption)
-            HStack {
-                ForEach([3,0,1,2], id: \.self) { i in
-                    VStack {
-                        Text(statusColors[i].0).font(.caption).foregroundStyle(.secondary)
-                        chip(i)
-                    }.frame(maxWidth: .infinity)
-                }
-            }.padding(.vertical, 8)
+            Picker("表示例の状態", selection: $previewState) {
+                Text("入力中").tag("reading"); Text("Mozc").tag("mozc")
+                Text("Zenz処理中").tag("pending"); Text("Zenz適用済み").tag("zenz")
+            }.pickerStyle(.segmented)
+            RendererPreview(store: store, kind: "status", state: previewState)
+                .frame(height: 180)
+                .background(Color(nsColor: .textBackgroundColor))
+                .accessibilityLabel("変換状態のプレビュー")
             VStack(alignment: .leading,spacing: 10) {
                 Divider(); Text("基本").font(.headline)
                 SettingRow("プリセット") {

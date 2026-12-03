@@ -1,4 +1,5 @@
 #include "renderer/mac/ConversionStatusWindow.h"
+#include "renderer/mac/WindowContent.h"
 
 #import <Cocoa/Cocoa.h>
 
@@ -164,25 +165,8 @@ NSString* Label(ConversionDisplayStatus status,
 @end
 
 namespace mozc::renderer::mac {
-void ConversionStatusWindow::ResetView() {
-  view_ = [[MozkeyStatusView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
-}
-bool ConversionStatusWindow::Update(const commands::RendererCommand& command,
-                                   bool vertical) {
-  const auto settings = config::ConfigHandler::GetSharedConfig();
-  if (!command.visible() || !command.has_output() ||
-      !settings->show_conversion_status_indicator()) return false;
-  ConversionDisplayStatus state = ResolveConversionDisplayStatus(command.output());
-  if (state == ConversionDisplayStatus::kHidden) return false;
-  const auto& style = settings->conversion_status_indicator_style();
-  if (!window_) InitWindow();
-  if (!window_) return false;
-  if (last_status_ == state && last_vertical_ == vertical &&
-      last_style_.SerializeAsString() == style.SerializeAsString()) {
-    return true;
-  }
-  [window_ setOpaque:NO];
-  [window_ setBackgroundColor:NSColor.clearColor];
+WindowContentLayout LayoutStatusContent(NSView *view, ConversionDisplayStatus state,
+    const config::Config::ConversionStatusIndicatorStyle &style, bool vertical) {
   const CGFloat thickness = std::clamp<CGFloat>(style.height(), 12, 100);
   CGFloat h = thickness;
   CGFloat w = style.shape() == config::Config::CONVERSION_STATUS_CIRCLE
@@ -219,20 +203,43 @@ bool ConversionStatusWindow::Update(const commands::RendererCommand& command,
                    style.shape() == config::Config::CONVERSION_STATUS_PILL
       ? std::min(w, h) / 2
       : std::clamp<CGFloat>(style.corner_radius(), 0, std::min(w, h) / 2);
-  [(MozkeyStatusView*)view_ configure:displayed_title
+  [(MozkeyStatusView*)view configure:displayed_title
         background:Color(ConversionStatusColor(state, style))
         foreground:Color(style.text_color()) border:Color(style.border_color())
         radius:radius borderWidth:std::clamp<CGFloat>(style.border_width(), 0, 5)
         font:display_font vertical:vertical];
-  ResizeWindow(static_cast<int32_t>(std::ceil(w)),
-               static_cast<int32_t>(std::ceil(h)));
   RendererStyleHandler::WindowShadowStyle shadow;
   shadow.size = std::clamp(style.shadow_size(), 0u, 24u);
   shadow.opacity_percent = std::clamp(style.shadow_opacity_percent(), 0u, 100u);
   shadow.angle_degrees = style.shadow_angle_degrees() % 360u;
   shadow.distance = std::clamp(style.shadow_distance(), 0u, 24u);
-  SetWindowEffects(std::clamp(style.opacity_percent(), 20u, 100u), radius,
-                   shadow);
+  return {{std::ceil(w), std::ceil(h)}, radius, std::clamp(style.opacity_percent(), 20u, 100u), shadow};
+}
+
+void ConversionStatusWindow::ResetView() { view_ = CreateStatusView(); }
+
+NSView *CreateStatusView() {
+  return [[MozkeyStatusView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
+}
+bool ConversionStatusWindow::Update(const commands::RendererCommand& command,
+                                   bool vertical) {
+  const auto settings = config::ConfigHandler::GetSharedConfig();
+  if (!command.visible() || !command.has_output() ||
+      !settings->show_conversion_status_indicator()) return false;
+  ConversionDisplayStatus state = ResolveConversionDisplayStatus(command.output());
+  if (state == ConversionDisplayStatus::kHidden) return false;
+  const auto& style = settings->conversion_status_indicator_style();
+  if (!window_) InitWindow();
+  if (!window_) return false;
+  if (last_status_ == state && last_vertical_ == vertical &&
+      last_style_.SerializeAsString() == style.SerializeAsString()) {
+    return true;
+  }
+  [window_ setOpaque:NO];
+  [window_ setBackgroundColor:NSColor.clearColor];
+  const auto layout = LayoutStatusContent(view_, state, style, vertical);
+  ResizeWindow(layout.size.width, layout.size.height);
+  SetWindowEffects(layout.opacity, layout.corner_radius, layout.shadow);
   last_status_ = state;
   last_style_.CopyFrom(style);
   last_vertical_ = vertical;

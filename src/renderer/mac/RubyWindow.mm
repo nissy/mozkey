@@ -28,6 +28,7 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "renderer/mac/RubyWindow.h"
+#include "renderer/mac/WindowContent.h"
 
 #import <Cocoa/Cocoa.h>
 #import <CoreText/CoreText.h>
@@ -721,6 +722,18 @@ bool RubyWindow::Update(const commands::RendererCommand &command) {
   const RendererStyleHandler::RubyWindowStyle appearance =
       RendererStyleHandler::GetRubyWindowStyle();
 
+  const auto layout = LayoutRubyContent(view_, reading, appearance, IsVerticalWriting(writing_direction_),
+                                       fixed_maximum_width_, fixed_maximum_height_);
+  text_top_offset_ = layout.text_top_offset;
+  composition_gap_ = layout.composition_gap;
+  ResizeWindow(layout.body.size.width, layout.body.size.height);
+  SetWindowEffects(layout.body.opacity, layout.body.corner_radius, layout.body.shadow);
+  return true;
+}
+
+RubyContentLayout LayoutRubyContent(NSView *view, const std::string &reading,
+    const RendererStyleHandler::RubyWindowStyle &appearance, bool vertical_writing,
+    int maximum_width, int maximum_height) {
   RendererStyle::TextStyle text_style;
   text_style.set_font_size(ScaleFontSize(appearance.size_percent));
   text_style.set_font_weight(
@@ -733,9 +746,7 @@ bool RubyWindow::Update(const commands::RendererCommand &command) {
     text_style.set_font_name(appearance.font_name);
   }
 
-  RubyView *ruby_view = (RubyView *)view_;
-  const bool vertical_writing =
-      IsVerticalWriting(writing_direction_);
+  RubyView *ruby_view = (RubyView *)view;
   [ruby_view setVerticalWriting:vertical_writing];
 
   const CGFloat horizontal_padding =
@@ -763,29 +774,25 @@ bool RubyWindow::Update(const commands::RendererCommand &command) {
             cornerRadius:corner_radius
        horizontalPadding:horizontal_padding
          verticalPadding:vertical_padding];
-  [ruby_view setFixedLayoutBoundsWithWidth:fixed_maximum_width_
-                                   height:fixed_maximum_height_];
+  [ruby_view setFixedLayoutBoundsWithWidth:maximum_width
+                                   height:maximum_height];
 
   [ruby_view setRubyText:
       MacViewUtil::ToNSAttributedString(reading, text_style)];
 
-  text_top_offset_ =
+  const int text_top_offset =
       vertical_writing
           ? static_cast<int32_t>(ceil(vertical_padding))
           : 0;
 
-  composition_gap_ = static_cast<int32_t>(
+  const int composition_gap = static_cast<int32_t>(
       ScaleMetric(
           appearance.composition_gap,
           appearance.size_percent));
 
   const NSSize size = [ruby_view preferredSize];
-  ResizeWindow(
-      static_cast<int32_t>(ceil(size.width)),
-      static_cast<int32_t>(ceil(size.height)));
-  SetWindowEffects(appearance.opacity_percent, corner_radius,
-                   appearance.shadow);
-  return true;
+  return {{{ceil(size.width), ceil(size.height)}, corner_radius, appearance.opacity_percent,
+           appearance.shadow}, composition_gap, text_top_offset};
 }
 
 int32_t RubyWindow::GetCompositionGap() const {
@@ -804,8 +811,10 @@ void RubyWindow::InitWindow() {
   [window_ setIgnoresMouseEvents:YES];
 }
 
-void RubyWindow::ResetView() {
-  view_ = [[RubyView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
+void RubyWindow::ResetView() { view_ = CreateRubyView(); }
+
+NSView *CreateRubyView() {
+  return [[RubyView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
 }
 
 }  // namespace mac

@@ -391,7 +391,6 @@ void DrawVerticalAttributedString(const NSAttributedString *text,
 // Private method declarations.
 @interface CandidateView ()
 - (void)initializeDefaultStyle;
-- (void)reloadStyleForCandidateWindow;
 - (void)updateStyleDependentResources;
 - (NSSize)updateVerticalLayout;
 - (NSSize)verticalFooterSizeForAvailableWidth:(CGFloat)availableWidth;
@@ -483,21 +482,6 @@ void DrawVerticalAttributedString(const NSAttributedString *text,
   [NSBezierPath setDefaultLineJoinStyle:NSLineJoinStyleMiter];
 }
 
-- (void)reloadStyleForCandidateWindow {
-  const RendererStyleHandler::RendererStyleType style_type =
-      RendererStyleHandler::GetRendererStyleTypeForCandidateWindow(
-          candidate_window_);
-
-  if (!RendererStyleHandler::GetRendererStyleForWindowType(style_type,
-                                                            &style_)) {
-    RendererStyleHandler::GetDefaultRendererStyle(&style_);
-  }
-  cornerRadius_ = static_cast<CGFloat>(
-      RendererStyleHandler::GetCandidateWindowCornerRadius(style_type));
-
-  [self updateStyleDependentResources];
-}
-
 - (void)updateStyleDependentResources {
   const std::string &logo_file_name = style_.logo_file_name();
   logoImage_ =
@@ -523,6 +507,18 @@ void DrawVerticalAttributedString(const NSAttributedString *text,
 }
 
 - (void)setCandidateWindow:(const CandidateWindow *)candidate_window {
+  const auto type = RendererStyleHandler::GetRendererStyleTypeForCandidateWindow(*candidate_window);
+  mozc::renderer::RendererStyle style;
+  if (!RendererStyleHandler::GetRendererStyleForWindowType(type, &style)) {
+    RendererStyleHandler::GetDefaultRendererStyle(&style);
+  }
+  [self setCandidateWindow:candidate_window style:style
+              cornerRadius:RendererStyleHandler::GetCandidateWindowCornerRadius(type)];
+}
+
+- (void)setCandidateWindow:(const CandidateWindow *)candidate_window
+                     style:(const mozc::renderer::RendererStyle &)style
+              cornerRadius:(CGFloat)cornerRadius {
   if (suggestionMouseGestureActive_ &&
       pressedSuggestionCandidate_.has_value() &&
       !ContainsPassiveSuggestionCandidateIdentity(
@@ -531,7 +527,9 @@ void DrawVerticalAttributedString(const NSAttributedString *text,
   }
 
   candidate_window_ = *candidate_window;
-  [self reloadStyleForCandidateWindow];
+  style_ = style;
+  cornerRadius_ = cornerRadius;
+  [self updateStyleDependentResources];
 }
 
 - (void)setWritingDirection:(WritingDirection)writing_direction {
