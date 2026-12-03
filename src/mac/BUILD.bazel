@@ -599,7 +599,7 @@ genrule(
     cmd = "$(location :tweak_installer_files) --productbuild --input $(SRCS)" +
           " --output $@" +
           mozc_select(
-              default = " --noqt",
+              default = "",
               oss_macos = " --oss",
               prod_macos = "",
           ) +

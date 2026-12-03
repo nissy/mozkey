@@ -5,6 +5,7 @@ import SwiftUI
 import SettingsBridge
 
 final class SettingsStore: ObservableObject {
+    @Published var requestsExternalDictionary = false
     let client = MKSettingsClient()
     @Published private(set) var values: [String: Any] = [:]
     @Published var error: String?
@@ -100,13 +101,22 @@ enum SettingsApplication {
         let delegate = SettingsDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.regular)
+        app.finishLaunching()
+        delegate.showWindow()
         withExtendedLifetime(delegate) { app.run() }
     }
 }
 
 private final class SettingsDelegate: NSObject, NSApplicationDelegate {
+    private lazy var store = SettingsStore()
+    private var pendingExternalDictionary = false
     private var window: NSWindow?
-    func applicationDidFinishLaunching(_ note: Notification) {
+    func application(_ sender: NSApplication, open urls: [URL]) {
+        guard urls.contains(where: { $0.scheme == "mozkey-settings" && $0.host == "external-dictionary" }) else { return }
+        pendingExternalDictionary = true
+        if let window { store.requestsExternalDictionary = true; pendingExternalDictionary = false; window.makeKeyAndOrderFront(nil) }
+    }
+    func showWindow() {
         let bar = NSMenu()
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "環境設定を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -128,11 +138,12 @@ private final class SettingsDelegate: NSObject, NSApplicationDelegate {
                               backing: .buffered, defer: false)
         window.title = "Mozkey 環境設定"
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SettingsView(store: SettingsStore(), close: { [weak window] in window?.close() }))
+        window.contentView = NSHostingView(rootView: SettingsView(store: store, close: { [weak window] in window?.close() }))
         window.setContentSize(NSSize(width: 900, height: 624))
         window.contentMinSize = NSSize(width: 700, height: 400)
         window.center()
         self.window = window
+        if pendingExternalDictionary { store.requestsExternalDictionary = true; pendingExternalDictionary = false }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }

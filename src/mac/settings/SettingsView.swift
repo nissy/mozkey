@@ -96,6 +96,12 @@ struct SettingsView: View {
     @FocusState private var focusedCategory: Category?
     @State private var editor: Editor?
     @State private var confirm: String?
+    private func openRequestedEditor() {
+        guard store.requestsExternalDictionary, editor == nil || editor == .external else { return }
+        page = .dictionary
+        editor = .external
+        store.requestsExternalDictionary = false
+    }
     private let confirmations = [
         "reset": "設定を初期値に戻しますか？ 個人辞書・学習データは保持されます。",
         "clearHistory": "Mozcの変換学習を削除しますか？ Zenzの結果から反映した変換学習も削除されます。",
@@ -158,6 +164,9 @@ struct SettingsView: View {
                 }.padding(.horizontal, 18).padding(.vertical, 12)
             }
         }
+        .onAppear(perform: openRequestedEditor)
+        .onChange(of: store.requestsExternalDictionary) { _ in openRequestedEditor() }
+        .onChange(of: editor) { _ in openRequestedEditor() }
         .sheet(item: $editor) { destination in EditorSheet(editor: destination, store: store) }
         .alert(confirm.flatMap { confirmations[$0] } ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { action in
             Button("キャンセル", role: .cancel) {}

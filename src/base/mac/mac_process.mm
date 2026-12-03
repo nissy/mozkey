@@ -78,9 +78,6 @@ bool MacProcess::OpenApplication(const absl::string_view path) {
 
 namespace {
 bool LaunchMozcToolInternal(absl::string_view tool_name, absl::string_view error_type) {
-  // FLAGS_error_type is used where FLAGS_mode is "error_message_dialog".
-  setenv("FLAGS_error_type", std::string(error_type).c_str(), 1);
-
   // If normal expected tool_name is specified, we invoke specific application.
   NSString *appName = nil;
   if (tool_name == "about_dialog") {
@@ -104,17 +101,26 @@ bool LaunchMozcToolInternal(absl::string_view tool_name, absl::string_view error
   // The Mozc Tool apps reside in the same directory where the mozc server does.
   NSString *toolAppPath = [NSString stringWithUTF8String:MacUtil::GetServerDirectory().c_str()];
 
+  NSMutableDictionary *environment = [NSMutableDictionary dictionary];
   if (appName != nil) {
     toolAppPath = [toolAppPath stringByAppendingPathComponent:appName];
   } else {
-    // Otherwise, we tries to invoke the application by settings FLAGS_mode.
-    // use --fromenv option to specify tool name
-    setenv("FLAGS_mode", std::string(tool_name).c_str(), 1);
+    environment[@"FLAGS_mode"] = @(std::string(tool_name).c_str());
     toolAppPath = [toolAppPath stringByAppendingPathComponent:@kProductPrefix "Tool.app"];
   }
-
-  bool succeeded = [[NSWorkspace sharedWorkspace] launchApplication:toolAppPath];
-  return succeeded;
+  if (tool_name == "error_message_dialog") {
+    environment[@"FLAGS_error_type"] = @(std::string(error_type).c_str());
+  } else if (tool_name == "word_register_dialog") {
+    // Launch Services creates the child, so explicitly pass the selected text.
+    for (NSString *key in @[@(kWordRegisterEnvironmentName), @(kWordRegisterEnvironmentReadingName)]) {
+      const char *value = getenv(key.UTF8String);
+      if (value) environment[key] = @(value);
+    }
+  }
+  NSURL *url = [NSURL fileURLWithPath:toolAppPath isDirectory:YES];
+  NSDictionary *configuration = @{NSWorkspaceLaunchConfigurationEnvironment:environment};
+  return [[NSWorkspace sharedWorkspace] launchApplicationAtURL:url
+      options:NSWorkspaceLaunchDefault configuration:configuration error:nil] != nil;
 }
 }  // namespace
 

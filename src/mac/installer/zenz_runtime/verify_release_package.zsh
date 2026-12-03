@@ -437,6 +437,37 @@ echo "Model / license identity = EXACT"
 echo
 echo "===== VERIFY UNIVERSAL EXECUTABLES ====="
 
+# Inspect nested tools and installer plugins as well as the main app.
+# Check both slices of every Mach-O, including embedded dylibs.
+/usr/bin/python3 - "$expanded" <<'PYTOOLS'
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+magics = {bytes.fromhex(m) for m in (
+    "feedface", "cefaedfe", "feedfacf", "cffaedfe",
+    "cafebabe", "bebafeca", "cafebabf", "bfbafeca")}
+qt = re.compile(r"(?:^|/)(?:libQt[56]?[A-Z][^/]*|Qt[A-Z][^/]*\.framework)(?:/|$)")
+count = 0
+for path in Path(sys.argv[1]).rglob("*"):
+    if qt.search(path.name) or path.name in {"qt.conf", "libqcocoa.dylib", "libqmacstyle.dylib"}:
+        raise SystemExit(f"Unexpected Qt component: {path}")
+    if path.is_symlink() or not path.is_file():
+        continue
+    with path.open("rb") as binary:
+        if binary.read(4) not in magics:
+            continue
+    loads = subprocess.check_output(["/usr/bin/otool", "-arch", "all", "-L", str(path)], text=True)
+    for line in loads.splitlines():
+        if line.startswith("\t") and qt.search(line.strip().split(" (compatibility")[0]):
+            raise SystemExit(f"Qt dependency in {path}: {line.strip()}")
+    count += 1
+if not count:
+    raise SystemExit("No Mach-O files in installer")
+print(f"Verified {count} Mach-O files without Qt")
+PYTOOLS
+
 verify_universal "$app_exec" "Mozc"
 verify_universal "$scorer" "mozc_zenz_scorer"
 verify_universal "$guard" "mozc_zenz_guard"

@@ -59,14 +59,6 @@ jobs:
         run: |
           python3 build_tools/update_deps.py
 
-      - name: Build Universal Qt
-        working-directory: ./src
-        run: |
-          python3 build_tools/build_qt.py \
-            --release \
-            --confirm_license \
-            --macos_cpus=x86_64,arm64
-
       - name: Build formal Universal Zenz runtime from pinned source
         shell: /bin/zsh {0}
         run: |

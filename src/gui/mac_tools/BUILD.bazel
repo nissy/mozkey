@@ -1,0 +1,86 @@
+load(":application.bzl", "mac_swift_library")
+load("//:build_defs.bzl", "mozc_cc_library", "mozc_objc_library", "mozc_cc_test")
+
+package(default_visibility = ["//gui:__subpackages__"])
+
+mozc_objc_library(
+    name = "runtime",
+    module_name = "ToolRuntime",
+    enable_modules = True,
+    hdrs = ["ToolRuntime.h"],
+    srcs = ["ToolRuntime.mm"],
+    deps = ["//base:init_mozc", "//base:run_level", "//base:version"],
+)
+
+mac_swift_library(
+    name = "tool_ui",
+    module_name = "ToolUI",
+    srcs = ["ToolUI.swift"],
+    deps = [":runtime"],
+)
+
+mozc_objc_library(
+    name = "dictionary_bridge",
+    module_name = "DictionaryBridge",
+    enable_modules = True,
+    hdrs = ["DictionaryBridge.h"],
+    srcs = ["DictionaryBridge.mm"],
+    deps = [
+        "//client", "//data_manager:pos_list_provider", "//dictionary:user_pos",
+        "//dictionary:user_dictionary_importer", "//dictionary:user_dictionary_storage",
+        "//dictionary:user_dictionary_util",
+    ],
+)
+
+mac_swift_library(
+    name = "lexicon_ui",
+    module_name = "LexiconUI",
+    srcs = ["DictionaryModel.swift"],
+    deps = [":dictionary_bridge"],
+)
+
+mozc_objc_library(
+    name = "cost_bridge",
+    module_name = "CostBridge",
+    enable_modules = True,
+    hdrs = ["CostBridge.h"],
+    srcs = ["CostBridge.mm"],
+    deps = ["//gui/dictionary_cost_inspector:cost_model", "//gui/dictionary_cost_inspector:query_client"],
+)
+
+mac_swift_library(name = "dictionary", srcs = ["Dictionary.swift"], deps = [":tool_ui", ":lexicon_ui"])
+mac_swift_library(name = "register", srcs = ["Register.swift"], deps = [":tool_ui", ":lexicon_ui"])
+mac_swift_library(name = "cost", srcs = ["Cost.swift"], deps = [":tool_ui", ":cost_bridge"])
+mac_swift_library(name = "about", srcs = ["About.swift"], deps = [":tool_ui", ":runtime"])
+mac_swift_library(name = "post_install", srcs = ["PostInstall.swift"], deps = [":tool_ui"])
+mac_swift_library(name = "error", srcs = ["Error.swift"], deps = [":runtime"])
+
+mozc_cc_library(
+    name = "prelauncher",
+    target_compatible_with = ["@platforms//os:macos"],
+    srcs = ["Prelauncher.cc"],
+    deps = ["//gui/tool:prelauncher_lib", "//base:init_mozc", "//base:run_level"],
+)
+
+mozc_objc_library(
+    name = "launcher",
+    srcs = ["Launcher.mm"],
+    deps = ["//base:const", "//base:run_level"],
+)
+
+mozc_objc_library(
+    name = "dictionary_test_cases",
+    testonly = True,
+    alwayslink = True,
+    srcs = ["DictionaryBridge_test.mm"],
+    deps = [
+        ":dictionary_bridge", "//base:system_util", "//client", "//client:client_mock",
+        "//dictionary:user_dictionary_storage", "//testing:gunit", "//testing:mozctest",
+    ],
+)
+
+mozc_cc_test(
+    name = "dictionary_bridge_test",
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [":dictionary_test_cases", "//testing:gunit_main"],
+)

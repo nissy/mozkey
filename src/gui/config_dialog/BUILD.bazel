@@ -345,7 +345,7 @@ macos_application(
     bundle_id = MACOS_BUNDLE_ID_PREFIX + ".Tool.ConfigDialog",
     bundle_name = "ConfigDialog",
     app_icons = ["//data/images/mac:product_icon.icns"],
-    infoplists = ["//gui:mozc_tool_info_plist"],
+    infoplists = ["//gui:mozc_tool_info_plist", "SettingsURL.plist"],
     minimum_os_version = MACOS_MIN_OS_VER,
     strings = [":infolist_strings_en", ":infolist_strings_ja"],
     version = "//:version_macos",

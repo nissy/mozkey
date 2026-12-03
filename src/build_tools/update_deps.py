@@ -596,7 +596,7 @@ def main():
   args = parser.parse_args()
 
   archives = []
-  if (not args.noqt) and (is_windows() or is_mac()):
+  if not args.noqt and is_windows():
     archives.append(QT6)
   if (not args.noninja):
     if is_mac():
