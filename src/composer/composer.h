@@ -56,9 +56,13 @@ namespace composer {
 
 std::shared_ptr<const commands::Request> GetSharedDefaultRequest();
 
-// ComposerData is a data structure that represents the current state of the
-// composer. It is used by Converter, Predictor and Rewriters as a const
-// object.
+// Snapshot before the first manual edit of a romaji composition.
+struct TypingEdit {
+  std::string raw;
+  std::string reading;
+};
+
+// Immutable snapshot used by the converter, predictor and rewriters.
 class ComposerData {
  public:
   ComposerData() = delete;
@@ -69,7 +73,8 @@ class ComposerData {
                std::vector<commands::SessionCommand::CompositionEvent>
                    compositions_for_handwriting,
                bool suppress_language_aware_raw_input = false,
-               bool has_shifted_ascii_rescue_context = false);
+               bool has_shifted_ascii_rescue_context = false,
+               TypingEdit typing_edit = {});
 
   // Copyable and movable.
   ComposerData(const ComposerData& other) = default;
@@ -102,6 +107,10 @@ class ComposerData {
 
   // Returns a conversion query normalized ascii characters in half width
   std::string GetQueryForConversion() const;
+
+  // The pre-edit reading, only for a one-key correction in the same
+  // composition.
+  absl::string_view GetCorrectedFromReading() const;
 
   // Returns a prediction query trimmed the tail alphabet characters.
   std::string GetQueryForPrediction() const;
@@ -144,6 +153,7 @@ class ComposerData {
   absl::string_view source_text() const { return source_text_; }
 
  private:
+  TypingEdit typing_edit_;
   // Composition copied from the Composer as a snapshot.
   Composition composition_;
 
@@ -430,6 +440,7 @@ class Composer final {
  private:
   friend class ComposerTestPeer;
 
+  void RememberTypingEdit();
   bool ProcessCompositionInput(CompositionInput input);
   void InvalidateShiftedAsciiRescueContextForEdit(size_t position);
 
@@ -464,7 +475,9 @@ class Composer final {
   // reset this provenance. An edit inside the prefix invalidates it.
   // Zero means there is no tracked shifted ASCII rescue context.
   size_t shifted_ascii_rescue_prefix_length_ = 0;
+
   bool suppress_language_aware_raw_input_ = false;
+  TypingEdit typing_edit_;
 
   // The original text for the composition.  The value is usually
   // empty, and used for reverse conversion.

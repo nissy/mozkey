@@ -68,6 +68,7 @@
 #include "engine/modules.h"
 #include "prediction/predictor_interface.h"
 #include "prediction/result.h"
+#include "prediction/user_history_storage.h"
 #include "protocol/commands.pb.h"
 #include "request/conversion_request.h"
 #include "request/request_util.h"
@@ -137,6 +138,59 @@ bool ShouldInitSegmentsForPrediction(absl::string_view key,
          segments.conversion_segment(0).key() != key;
 }
 
+// One correction can span several native segments. Preserve their boundaries
+// and all original candidates so the user can still select the literal input.
+void ApplyLearnedTypingCorrection(
+    absl::string_view key,
+    const prediction::UserHistoryStorage::CorrectionMatch& match,
+    Segments& segments) {
+  const absl::string_view value = match.value;
+  const size_t span = segments.conversion_segments_size();
+  std::string native_value;
+  for (const Segment& segment : segments.conversion_segments()) {
+    if (segment.candidates_size() == 0 ||
+        segment.candidate(0).effective_converted_segment_count() != 1)
+      return;
+    native_value += segment.candidate(0).value;
+  }
+  Segment* first = segments.mutable_conversion_segment(0);
+  if (native_value == value) {
+    // A single candidate can be labelled for the whole learned reading.
+    if (span == 1) {
+      first->mutable_candidate(0)->learned_typing_correction_reading = match.key;
+    }
+    return;
+  }
+  const size_t rank = match.pending_confirmation_id.has_value() ? 1 : 0;
+  for (size_t i = 0; i < first->candidates_size(); ++i) {
+    const Candidate& candidate = first->candidate(i);
+    if (candidate.value == value &&
+        candidate.effective_converted_segment_count() == span) {
+      if (candidate.ranking_constraints & RankingConstraint::NO_TOP) return;
+      Candidate* matched = first->mutable_candidate(i);
+      matched->learned_typing_correction_reading = match.key;
+      matched->pending_typing_correction_id = match.pending_confirmation_id;
+      if (i > rank) first->move_candidate(i, rank);
+      return;
+    }
+  }
+
+  Candidate corrected;
+  corrected.key = std::string(key);
+  corrected.content_key = corrected.key;
+  corrected.value = std::string(value);
+  corrected.content_value = corrected.value;
+  corrected.lid = first->candidate(0).lid;
+  corrected.rid = segments.conversion_segment(span - 1).candidate(0).rid;
+  corrected.cost = first->candidate(0).cost;
+  corrected.wcost = first->candidate(0).wcost;
+  corrected.converted_segment_count = span;
+  corrected.attributes = Attribute::TYPING_CORRECTION | Attribute::NO_LEARNING;
+  corrected.pending_typing_correction_id = match.pending_confirmation_id;
+  corrected.learned_typing_correction_reading = match.key;
+  *first->insert_candidate(rank) = std::move(corrected);
+}
+
 bool IsValidSegments(const ConversionRequest& request,
                      const Segments& segments) {
   const bool is_mobile = request.request().zero_query_suggestion() &&
@@ -191,6 +245,16 @@ bool Converter::StartConversion(const ConversionRequest& request,
 
   segments->InitForConvert(key);
   ApplyConversion(segments, request);
+  if (request.AllowsLearnedTypingCorrection() && !segments->resized() &&
+      segments->conversion_segments_size() > 0) {
+    const auto match =
+        modules_->GetUserHistoryStorage().LookupTypingCorrection(key);
+    if (match &&
+        !user_dictionary_.IsSuppressedEntry(match->key, match->value) &&
+        !user_dictionary_.IsSuppressedEntry(key, match->value)) {
+      ApplyLearnedTypingCorrection(key, *match, *segments);
+    }
+  }
   return IsValidSegments(request, *segments);
 }
 

@@ -30,6 +30,7 @@
 // This is a test with the actual converter.  So the result of the
 // conversion may differ from previous versions.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -170,6 +171,114 @@ class SessionRegressionTest : public testing::TestWithTempUserProfile {
   std::unique_ptr<session::Session> session_;
   config::Config config_;
 };
+
+TEST_F(SessionRegressionTest, LearnsRepeatedRomajiCorrectionOnCommit) {
+  auto config = std::make_shared<config::Config>();
+  config->set_use_live_conversion(false);
+  config->set_use_zenz_live_correction(false);
+  commands::Command command;
+  const auto begin = [&] {
+    ResetSession();
+    session_->SetConfig(config);
+    InitSessionToPrecomposition(session_.get());
+    InsertCharacterChars("kudasia", &command);
+  };
+  std::string learned;
+  for (int observation = 0; observation < 2; ++observation) {
+    begin();
+    ASSERT_TRUE(SendKey("Backspace", &command));
+    ASSERT_TRUE(SendKey("Backspace", &command));
+    InsertCharacterChars("sai", &command);
+    ASSERT_EQ(GetComposition(command), "ください");
+    ASSERT_TRUE(SendKey("Space", &command));
+    learned = GetComposition(command);
+    ASSERT_TRUE(SendKey("Enter", &command));
+    ASSERT_EQ(command.output().result().value(), learned);
+    begin();
+    ASSERT_TRUE(SendKey("Space", &command));
+    if (observation == 0) {
+      EXPECT_NE(GetComposition(command), learned);
+      const auto& words = command.output().all_candidate_words();
+      EXPECT_TRUE(
+          std::any_of(words.candidates().begin(), words.candidates().end(),
+                      [&](const auto& c) { return c.value() == learned; }));
+    } else {
+      EXPECT_EQ(GetComposition(command), learned);
+      ASSERT_TRUE(SendKey("Enter", &command));
+      EXPECT_EQ(command.output().result().value(), learned);
+    }
+  }
+  config->set_use_live_conversion(true);
+  config->set_live_conversion_delay_msec(200);
+  begin();
+  ASSERT_TRUE(command.output().callback().has_session_command());
+  commands::Command delayed;
+  delayed.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+  *delayed.mutable_input()->mutable_command() =
+      command.output().callback().session_command();
+  ASSERT_TRUE(session_->SendCommand(&delayed));
+  EXPECT_EQ(GetComposition(delayed), learned);
+  config->set_use_live_conversion(false);
+  config->set_incognito_mode(true);
+  begin();
+  ASSERT_TRUE(SendKey("Space", &command));
+  EXPECT_NE(GetComposition(command), learned);
+  config->set_incognito_mode(false);
+  config->set_learn_typing_corrections(false);
+  begin();
+  ASSERT_TRUE(SendKey("Space", &command));
+  EXPECT_NE(GetComposition(command), learned);
+}
+
+TEST_F(SessionRegressionTest, ConfirmsLearnedCorrectionOnlyOnSelectedCommit) {
+  config_.set_use_live_conversion(false);
+  config_.set_use_zenz_live_correction(false);
+  commands::Command command;
+  const auto type_mistake = [&] {
+    ResetSession();
+    session_->SetConfig(config_);
+    InitSessionToPrecomposition(session_.get());
+    InsertCharacterChars("kudasia", &command);
+  };
+
+  type_mistake();
+  ASSERT_TRUE(SendKey("Backspace", &command));
+  ASSERT_TRUE(SendKey("Backspace", &command));
+  InsertCharacterChars("sai", &command);
+  ASSERT_TRUE(SendKey("Space", &command));
+  const std::string corrected = GetComposition(command);
+  ASSERT_TRUE(SendKey("Enter", &command));
+  ASSERT_EQ(command.output().result().value(), corrected);
+
+  const auto select_second = [&] {
+    type_mistake();
+    ASSERT_TRUE(SendKey("Space", &command));
+    const auto& words = command.output().all_candidate_words();
+    ASSERT_GT(words.candidates_size(), 1);
+    ASSERT_EQ(words.candidates(1).value(), corrected);
+    EXPECT_EQ(words.candidates(1).annotation().prefix(), "→ ");
+    EXPECT_EQ(words.candidates(1).annotation().description(), "<打ち間違え: ください>");
+    const int id = words.candidates(1).id();
+    ASSERT_TRUE(SendCommandWithId(commands::SessionCommand::SELECT_CANDIDATE,
+                                  id, &command));
+    ASSERT_EQ(GetComposition(command), corrected);
+  };
+  ASSERT_NO_FATAL_FAILURE(select_second());
+  ASSERT_TRUE(SendKey("Escape", &command));
+  ASSERT_NO_FATAL_FAILURE(select_second());
+  ASSERT_TRUE(SendKey("Enter", &command));
+  ASSERT_EQ(command.output().result().value(), corrected);
+  ASSERT_TRUE(SendKey("Backspace", &command));  // Revert the confirmation.
+  ASSERT_NO_FATAL_FAILURE(select_second());
+  ASSERT_TRUE(SendKey("Enter", &command));
+  type_mistake();
+  ASSERT_TRUE(SendKey("Space", &command));
+  EXPECT_EQ(GetComposition(command), corrected);
+  const auto& words = command.output().all_candidate_words();
+  ASSERT_GT(words.candidates_size(), 0);
+  EXPECT_EQ(words.candidates(0).annotation().prefix(), "→ ");
+  EXPECT_EQ(words.candidates(0).annotation().description(), "<打ち間違え: ください>");
+}
 
 TEST_F(SessionRegressionTest, ConvertToTransliterationWithMultipleSegments) {
   InitSessionToPrecomposition(session_.get());

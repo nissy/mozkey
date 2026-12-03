@@ -50,6 +50,7 @@
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "testing/gunit.h"
+#include "testing/mozctest.h"
 #include "testing/test_peer.h"
 #include "transliteration/transliteration.h"
 
@@ -111,7 +112,7 @@ void ExpectSameComposer(const Composer& lhs, const Composer& rhs) {
 
 }  // namespace
 
-class ComposerTest : public ::testing::Test {
+class ComposerTest : public testing::TestWithTempUserProfile {
  protected:
   ComposerTest() = default;
   ComposerTest(const ComposerTest&) = delete;
@@ -135,6 +136,61 @@ class ComposerTest : public ::testing::Test {
   std::shared_ptr<Request> request_;
   std::shared_ptr<Config> config_;
 };
+
+TEST_F(ComposerTest, RecognizesOneManualRomajiEditWithinSameComposition) {
+  table_->InitializeWithRequestAndConfig(*request_, *config_);
+  for (const auto& [mistype, correction] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"kudasia", "sai"}, {"kudasu", "si"}, {"kudasai", "kiyaku"}}) {
+    composer_->Reset();
+    for (char c : mistype)
+      ASSERT_TRUE(InsertKey(std::string(1, c), composer_.get()));
+    const auto before = composer_->GetQueryForConversion();
+    composer_->Backspace();
+    if (mistype != "kudasu") composer_->Backspace();
+    for (char c : correction)
+      ASSERT_TRUE(InsertKey(std::string(1, c), composer_.get()));
+    const auto snapshot = composer_->CreateComposerData();
+    if (mistype == "kudasai") {
+      EXPECT_TRUE(snapshot.GetCorrectedFromReading().empty());
+    } else {
+      EXPECT_EQ(snapshot.GetCorrectedFromReading(), before);
+    }
+    composer_->Reset();
+    EXPECT_TRUE(
+        composer_->CreateComposerData().GetCorrectedFromReading().empty());
+  }
+}
+
+TEST_F(ComposerTest, TypingCorrectionLengthBoundsApplyBeforeAndAfterEditing) {
+  ASSERT_TRUE(table_->InitializeWithRequestAndConfig(*request_, *config_));
+  struct LengthCase {
+    int shorter_length;
+    bool should_learn;
+  };
+  for (const LengthCase test : {LengthCase{3, false}, {4, true}, {47, true},
+                                {48, false}}) {
+    SCOPED_TRACE(test.shorter_length);
+    for (bool insert : {false, true}) {
+      SCOPED_TRACE(insert ? "insert" : "delete");
+      composer_->Reset();
+      if (!insert) ASSERT_TRUE(InsertKey("i", composer_.get()));
+      for (int i = 0; i < test.shorter_length; ++i) {
+        ASSERT_TRUE(InsertKey("a", composer_.get()));
+      }
+      const std::string original_reading = composer_->GetQueryForConversion();
+      composer_->MoveCursorToBeginning();
+      if (insert) {
+        ASSERT_TRUE(InsertKey("i", composer_.get()));
+      } else {
+        composer_->Delete();
+      }
+      const auto snapshot = composer_->CreateComposerData();
+      EXPECT_EQ(snapshot.GetCorrectedFromReading(),
+                test.should_learn ? original_reading : "");
+    }
+  }
+}
 
 TEST_F(ComposerTest, DisplayedAmbiguousRomanResultIsSemanticState) {
   config_->set_preedit_method(Config::ROMAN);

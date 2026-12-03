@@ -129,6 +129,7 @@ void Result::SetTypesAndTokenAttributes(PredictionTypes prediction_types,
                                         Token::AttributesBitfield token_attr) {
   attributes = prediction_types;
   ranking_constraints = RankingConstraint::NONE;
+  pending_typing_correction_id.reset();
   if (attributes & Attribute::REALTIME_TOP) {
     attributes |= Attribute::NO_VARIANTS_EXPANSION;
   }

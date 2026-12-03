@@ -32,6 +32,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -161,6 +162,8 @@ struct Result {
   uint32_t attributes = ::mozc::converter::Attribute::DEFAULT_ATTRIBUTE;
   // Hard final-ranking constraints for this whole result.
   uint8_t ranking_constraints = ::mozc::converter::RankingConstraint::NONE;
+  // Present on a committed conversion candidate offered by correction history.
+  std::optional<uint32_t> pending_typing_correction_id;
   // Context "insensitive" candidate cost.
   int wcost = 0;
   // Context "sensitive" candidate cost.

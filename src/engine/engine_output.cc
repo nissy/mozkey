@@ -41,6 +41,7 @@
 #include "absl/container/flat_hash_map.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
@@ -66,16 +67,23 @@ bool FillAnnotation(const converter::Candidate& candidate_value,
                     CandidateDeletionAction action,
                     commands::Annotation* annotation) {
   bool is_modified = false;
-  if (!candidate_value.prefix.empty()) {
-    annotation->set_prefix(candidate_value.prefix);
+  if (!candidate_value.learned_typing_correction_reading.empty()) {
+    annotation->set_prefix("→ ");
+    annotation->set_description(absl::StrCat(
+        "<打ち間違え: ", candidate_value.learned_typing_correction_reading, ">"));
     is_modified = true;
+  } else {
+    if (!candidate_value.prefix.empty()) {
+      annotation->set_prefix(candidate_value.prefix);
+      is_modified = true;
+    }
+    if (!candidate_value.description.empty()) {
+      annotation->set_description(candidate_value.description);
+      is_modified = true;
+    }
   }
   if (!candidate_value.suffix.empty()) {
     annotation->set_suffix(candidate_value.suffix);
-    is_modified = true;
-  }
-  if (!candidate_value.description.empty()) {
-    annotation->set_description(candidate_value.description);
     is_modified = true;
   }
   if (!candidate_value.a11y_description.empty()) {

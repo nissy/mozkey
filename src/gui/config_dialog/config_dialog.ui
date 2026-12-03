@@ -441,6 +441,13 @@
             <property name="bottomMargin">
              <number>9</number>
             </property>
+            <item row="1" column="0" colspan="2">
+             <widget class="QCheckBox" name="learnTypingCorrectionsCheckBox">
+              <property name="text">
+               <string>Learn typing corrections</string>
+              </property>
+             </widget>
+            </item>
             <item row="2" column="1">
              <widget class="QPushButton" name="clearUserHistoryButton">
               <property name="text">
@@ -3947,6 +3954,7 @@
   <tabstop>editKeymapButton</tabstop>
   <tabstop>editRomanTableButton</tabstop>
   <tabstop>historyLearningLevelComboBox</tabstop>
+  <tabstop>learnTypingCorrectionsCheckBox</tabstop>
   <tabstop>clearUserHistoryButton</tabstop>
   <tabstop>editUserDictionaryButton</tabstop>
   <tabstop>inspectDictionaryCostButton</tabstop>

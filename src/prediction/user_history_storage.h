@@ -36,6 +36,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -112,6 +113,30 @@ class UserHistoryStorage {
   ~UserHistoryStorage();
 
   using Entry = user_history_predictor::UserHistory::Entry;
+
+  using TypingCorrection =
+      user_history_predictor::UserHistory::TypingCorrection;
+  struct CorrectionChange {
+    uint64_t source;
+    std::optional<TypingCorrection> previous;
+  };
+  struct CorrectionMatch {
+    std::string key;
+    std::string value;
+    // Empty after the mapping has been confirmed and can be ranked first.
+    std::optional<uint32_t> pending_confirmation_id;
+  };
+  std::optional<CorrectionChange> RecordTypingCorrection(
+      absl::string_view before, absl::string_view key, absl::string_view value,
+      uint32_t revert_id);
+  std::optional<CorrectionChange> ConfirmTypingCorrection(
+      absl::string_view before, absl::string_view value,
+      uint32_t observation_id, uint32_t revert_id);
+  std::optional<CorrectionMatch> LookupTypingCorrection(
+      absl::string_view key) const;
+  void ClearTypingCorrections();
+  void RevertTypingCorrection(const CorrectionChange& change,
+                              uint32_t revert_id);
 
   using EntrySnapshot = internal::Snapshot<Entry>;
   using ConstEntrySnapshot = internal::Snapshot<const Entry>;
@@ -253,6 +278,8 @@ class UserHistoryStorage {
 
   mutable RecursiveMutex mutex_;
   mutable std::unique_ptr<DicCache> dic_;
+
+  storage::LruCache<uint64_t, TypingCorrection> typing_corrections_{256};
 
   const std::string filename_;
 };

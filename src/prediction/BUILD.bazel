@@ -72,6 +72,7 @@ mozc_cc_library(
     srcs = ["user_history_storage.cc"],
     hdrs = ["user_history_storage.h"],
     visibility = [
+        "//converter:__pkg__",
         "//engine:__pkg__",
     ],
     deps = [

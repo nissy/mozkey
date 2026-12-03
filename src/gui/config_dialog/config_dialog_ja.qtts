@@ -204,6 +204,11 @@
         <translation>計算機機能</translation>
     </message>
     <message>
+        <location filename="config_dialog.ui" line="447"/>
+        <source>Learn typing corrections</source>
+        <translation>打ち間違いの訂正を学習する</translation>
+    </message>
+    <message>
         <location filename="config_dialog.ui" line="418"/>
         <source>Spelling correction</source>
         <translation>「もしかして」変換</translation>
