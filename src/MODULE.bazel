@@ -97,7 +97,6 @@ bazel_dep(
     version = "4.5.2",
     repo_name = "build_bazel_rules_apple",
 )
-
 bazel_dep(name = "rules_swift", version = "3.5.0")
 
 # apple_support: 2.4.0 2026-03-27

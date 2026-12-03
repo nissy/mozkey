@@ -27,7 +27,6 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-load("//gui/mac_tools:application.bzl", "native_tool")
 load(
     "//:build_defs.bzl",
     "MOZC_TAGS",
@@ -42,11 +41,12 @@ load(
     "mozc_cc_qt_binary",
     "mozc_cc_qt_library",
 )
+load("//gui/mac_tools:application.bzl", "native_tool")
 
 mozc_cc_library(
     name = "prelauncher_lib",
-    visibility = ["//gui/mac_tools:__pkg__"],
     srcs = ["prelauncher_libmain.cc"],
+    visibility = ["//gui/mac_tools:__pkg__"],
     deps = [
         "//client",
         "//client:client_interface",

@@ -284,7 +284,10 @@ mozc_cc_library(
     name = "window_util",
     srcs = ["window_util.cc"],
     hdrs = ["window_util.h"],
-    visibility = ["//mac/settings:__pkg__", "//renderer:__subpackages__"],
+    visibility = [
+        "//mac/settings:__pkg__",
+        "//renderer:__subpackages__",
+    ],
     deps = ["//base:coordinates"],
 )
 
@@ -519,7 +522,6 @@ mozc_cc_library(
 
 mozc_objc_library(
     name = "mozc_renderer_lib_macos",
-    visibility = ["//mac/settings:__pkg__"],
     srcs = [
         "mac/CandidateController.mm",
         "mac/CandidateView.mm",
@@ -537,7 +539,6 @@ mozc_objc_library(
     hdrs = [
         "mac/CandidateController.h",
         "mac/CandidateView.h",
-        "mac/WindowContent.h",
         "mac/CandidateWindow.h",
         "mac/ConversionStatusWindow.h",
         "mac/InfolistView.h",
@@ -545,6 +546,7 @@ mozc_objc_library(
         "mac/RendererBaseWindow.h",
         "mac/RendererShadowWindow.h",
         "mac/RubyWindow.h",
+        "mac/WindowContent.h",
         "mac/mac_server.h",
         "mac/mac_server_send_command.h",
         "mac/mac_view_util.h",
@@ -555,6 +557,7 @@ mozc_objc_library(
         "CoreText",
         "Foundation",
     ],
+    visibility = ["//mac/settings:__pkg__"],
     deps = [
         ":conversion_status_indicator",
         ":mac_candidate_interaction",

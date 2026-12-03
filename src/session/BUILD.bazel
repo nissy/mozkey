@@ -699,7 +699,10 @@ mozc_cc_library(
     ],
     hdrs = ["session_server.h"],
     tags = ["noandroid"],
-    visibility = ["//server:__pkg__", "//mac/settings:__pkg__"],
+    visibility = [
+        "//mac/settings:__pkg__",
+        "//server:__pkg__",
+    ],
     deps = [
         ":session_handler",
         "//base:vlog",

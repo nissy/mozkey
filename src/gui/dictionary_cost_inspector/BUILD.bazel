@@ -6,9 +6,9 @@ package(default_visibility = ["//visibility:private"])
 
 mozc_cc_library(
     name = "cost_model",
-    visibility = ["//gui/mac_tools:__pkg__"],
     srcs = ["cost_model.cc"],
     hdrs = ["cost_model.h"],
+    visibility = ["//gui/mac_tools:__pkg__"],
     deps = [
         "//base:util",
         "//protocol:commands_cc_proto",

@@ -4,10 +4,10 @@ load("//:build_defs.bzl", "mozc_cc_test", "mozc_objc_library", "mozc_py_binary")
 
 mozc_objc_library(
     name = "bridge",
-    module_name = "SettingsBridge",
-    enable_modules = True,
     srcs = ["SettingsBridge.mm"],
     hdrs = ["SettingsBridge.h"],
+    enable_modules = True,
+    module_name = "SettingsBridge",
     sdk_frameworks = ["Foundation"],
     deps = [
         "//base:config_file_stream",
@@ -15,13 +15,13 @@ mozc_objc_library(
         "//base:init_mozc",
         "//base/mac:mac_util",
         "//client",
-        "//composer:key_parser",
-        "//composer:key_event_util",
-        "//gui/config_dialog:roman_table_rules",
         "//composer:english_input_exceptions",
+        "//composer:key_event_util",
+        "//composer:key_parser",
         "//config:config_handler",
         "//config:external_dictionary_config",
         "//config:roman_table_presets",
+        "//gui/config_dialog:roman_table_rules",
         "//protocol:commands_cc_proto",
         "//session:keymap",
         "//session:zenz_feedback_store",
@@ -37,10 +37,10 @@ config_setting(
 
 mozc_objc_library(
     name = "appearance_preview",
-    module_name = "SettingsAppearancePreview",
-    enable_modules = True,
     srcs = ["AppearancePreview.mm"],
     hdrs = ["AppearancePreview.h"],
+    enable_modules = True,
+    module_name = "SettingsAppearancePreview",
     sdk_frameworks = ["AppKit"],
     deps = [
         "//renderer:mozc_renderer_lib_macos",
@@ -52,11 +52,17 @@ mozc_objc_library(
 
 swift_library(
     name = "app",
-    defines = select({":optimized": [], "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"]}),
     srcs = glob(["*.swift"]),
-    deps = [":appearance_preview", ":bridge"],
-    visibility = ["//gui/config_dialog:__pkg__"],
+    defines = select({
+        ":optimized": [],
+        "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"],
+    }),
     target_compatible_with = ["@platforms//os:macos"],
+    visibility = ["//gui/config_dialog:__pkg__"],
+    deps = [
+        ":appearance_preview",
+        ":bridge",
+    ],
 )
 
 mozc_py_binary(
@@ -74,16 +80,25 @@ filegroup(
 mozc_objc_library(
     name = "test_session",
     testonly = True,
-    module_name = "SettingsTestSession",
-    enable_modules = True,
+    srcs = [
+        "testing/SettingsFile.mm",
+        "testing/SettingsSession.mm",
+    ],
     hdrs = ["testing/SettingsSession.h"],
-    srcs = ["testing/SettingsSession.mm", "testing/SettingsFile.mm"],
+    enable_modules = True,
+    module_name = "SettingsTestSession",
     sdk_frameworks = ["Foundation"],
     deps = [
-        "//base:system_util", "//client", "//composer:key_parser", "//config:config_handler",
-        "//ipc:ipc_test_util", "//session:session_server",
-        "//base:hash", "//protocol:config_cc_proto",
-        "@com_google_protobuf//:differencer", "@com_google_protobuf//:json",
+        "//base:hash",
+        "//base:system_util",
+        "//client",
+        "//composer:key_parser",
+        "//config:config_handler",
+        "//ipc:ipc_test_util",
+        "//protocol:config_cc_proto",
+        "//session:session_server",
+        "@com_google_protobuf//:differencer",
+        "@com_google_protobuf//:json",
     ],
 )
 
@@ -91,7 +106,6 @@ mozc_objc_library(
     name = "settings_bridge_test_cases",
     testonly = True,
     srcs = ["testing/settings_bridge_test.mm"],
-    alwayslink = True,
     deps = [
         ":bridge",
         ":test_session",
@@ -100,25 +114,47 @@ mozc_objc_library(
         "//testing:gunit",
         "@com_google_protobuf//:differencer",
     ],
+    alwayslink = True,
 )
 
 mozc_cc_test(
     name = "settings_bridge_test",
     target_compatible_with = ["@platforms//os:macos"],
-    deps = [":settings_bridge_test_cases", "//testing:gunit_main"],
+    deps = [
+        ":settings_bridge_test_cases",
+        "//testing:gunit_main",
+    ],
 )
 
 swift_test(
     name = "settings_file_test",
-    defines = select({":optimized": [], "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"]}),
-    srcs = ["SettingsStore.swift", "testing/SettingsFileTest.swift"],
-    deps = [":bridge", ":test_session"],
+    srcs = [
+        "SettingsStore.swift",
+        "testing/SettingsFileTest.swift",
+    ],
+    defines = select({
+        ":optimized": [],
+        "//conditions:default": ["MOZKEY_DEBUG_SETTINGS"],
+    }),
     target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":bridge",
+        ":test_session",
+    ],
 )
 
 swift_test(
     name = "appearance_preview_test",
-    srcs = ["AppearancePage.swift", "SettingsControls.swift", "SettingsStore.swift", "testing/AppearancePreviewTest.swift"],
-    deps = [":appearance_preview", ":bridge", ":test_session"],
+    srcs = [
+        "AppearancePage.swift",
+        "SettingsControls.swift",
+        "SettingsStore.swift",
+        "testing/AppearancePreviewTest.swift",
+    ],
     target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":appearance_preview",
+        ":bridge",
+        ":test_session",
+    ],
 )
